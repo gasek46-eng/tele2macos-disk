@@ -10,7 +10,8 @@ const I18N = {
   en: {
     authTitle: 'Sign in to Telegram', authSub: 'Unlimited encrypted cloud drive backed by your private Telegram channel.',
     genQr: 'Generate QR Code', submit2fa: 'Submit 2FA', sendCode: 'Send Code', signIn: 'Sign In',
-    allFiles: 'All Files', trash: 'Trash', finderMount: 'Finder Mount', open: 'Open',
+    allFiles: 'All Files', trash: 'Trash', cloudsTab: 'Clouds (Sync)', finderMount: 'Finder Mount', open: 'Open',
+    connect: 'Connect', disconnect: 'Disconnect', cloudTransfer: 'Cloud Transfer', startTransfer: 'Start', stop: 'Stop',
     e2eeTitle: 'E2EE & Format', applyKey: 'Apply Key', nativeTg: 'Readable in Telegram (<2GB, no E2EE)',
     storageCache: 'Storage & Cache', clearCache: 'Clear Cache', checkUpdate: 'Updates', signOut: 'Sign Out',
     newFolder: '+ Folder', upload: 'Upload', searchPh: 'Instant search...', encPh: 'Set / change password',
@@ -24,7 +25,8 @@ const I18N = {
   ru: {
     authTitle: 'Вход в Telegram', authSub: 'Безлимитное зашифрованное облако на базе вашего приватного канала Telegram.',
     genQr: 'Создать QR-код', submit2fa: 'Подтвердить 2FA', sendCode: 'Отправить код', signIn: 'Войти',
-    allFiles: 'Все файлы', trash: 'Корзина', finderMount: 'Диск в Finder', open: 'Открыть',
+    allFiles: 'Все файлы', trash: 'Корзина', cloudsTab: 'Облака (Перенос)', finderMount: 'Диск в Finder', open: 'Открыть',
+    connect: 'Подключить', disconnect: 'Отключить', cloudTransfer: 'Перенос между облаками', startTransfer: 'Старт', stop: 'Стоп',
     e2eeTitle: 'Шифрование и формат', applyKey: 'Применить ключ', nativeTg: 'Читаемо в Telegram (<2 ГБ, без E2EE)',
     storageCache: 'Хранилище и кэш', clearCache: 'Очистить кэш', checkUpdate: 'Обновления', signOut: 'Выйти',
     newFolder: '+ Папка', upload: 'Загрузить', searchPh: 'Мгновенный поиск...', encPh: 'Задать / сменить пароль',
@@ -220,11 +222,51 @@ document.querySelectorAll('.nav-item').forEach((b) => {
   b.onclick = () => {
     document.querySelectorAll('.nav-item').forEach((x) => x.classList.remove('active'));
     b.classList.add('active');
-    curDir = b.dataset.dir;
-    $('searchInput').value = '';
-    refreshDir();
+    const isClouds = b.dataset.view === 'clouds';
+    $('fileList').classList.toggle('hidden', isClouds);
+    $('cloudsView').classList.toggle('hidden', !isClouds);
+    if (isClouds) refreshClouds();
+    else { curDir = b.dataset.dir; $('searchInput').value = ''; refreshDir(); }
   };
 });
+
+async function refreshClouds() {
+  const st = await window.td.cloudStatus();
+  $('gdStatus').textContent = st.gdrive ? 'Connected' : 'Off';
+  $('ydStatus').textContent = st.yadisk ? 'Connected' : 'Off';
+  $('btnDiscGd').classList.toggle('hidden', !st.gdrive);
+  $('btnDiscYd').classList.toggle('hidden', !st.yadisk);
+}
+$('btnAuthGd').onclick = () => window.td.cloudAuth('gdrive').then(refreshClouds).catch((e) => alert(e.message));
+$('btnAuthYd').onclick = () => window.td.cloudAuth('yadisk').then(refreshClouds).catch((e) => alert(e.message));
+$('btnDiscGd').onclick = () => window.td.cloudDisconnect('gdrive').then(refreshClouds);
+$('btnDiscYd').onclick = () => window.td.cloudDisconnect('yadisk').then(refreshClouds);
+window.td.onCloudLog((line) => {
+  const el = $('cloudLog');
+  el.textContent += line + '\n';
+  el.scrollTop = el.scrollHeight;
+});
+$('btnCloudStart').onclick = async () => {
+  $('cloudLog').textContent = 'Starting transfer...\n';
+  $('btnCloudStart').classList.add('hidden');
+  $('btnCloudStop').classList.remove('hidden');
+  try {
+    await window.td.cloudTransfer({
+      kind: $('cloudKind').value,
+      direction: $('cloudDir').value,
+      remotePath: $('cloudRemotePath').value.trim() || '/',
+      telePath: $('cloudTelePath').value.trim() || '/',
+    });
+    $('cloudLog').textContent += 'Done!\n';
+    refreshDir();
+  } catch (e) {
+    $('cloudLog').textContent += 'Error: ' + e.message + '\n';
+  } finally {
+    $('btnCloudStart').classList.remove('hidden');
+    $('btnCloudStop').classList.add('hidden');
+  }
+};
+$('btnCloudStop').onclick = () => window.td.cloudCancel();
 $('searchInput').oninput = () => refreshDir();
 $('btnNewFolder').onclick = async () => {
   const name = prompt('Folder name:');

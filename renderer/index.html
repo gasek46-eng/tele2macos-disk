@@ -45,6 +45,7 @@
       <div class="nav">
         <button class="nav-item active" data-dir="/" data-i18n="allFiles">All Files</button>
         <button class="nav-item" data-dir="/.Trash" data-i18n="trash">Trash</button>
+        <button class="nav-item" data-view="clouds" data-i18n="cloudsTab">Clouds (Sync)</button>
       </div>
 
       <div class="card">
@@ -93,6 +94,38 @@
 
       <div id="transfers" class="transfers hidden"></div>
       <div id="fileList" class="file-list"></div>
+
+      <div id="cloudsView" class="clouds-view hidden">
+        <div class="clouds-grid">
+          <div class="card">
+            <div class="card-title"><span>Google Drive</span><span id="gdStatus" class="muted small">Off</span></div>
+            <div class="row gap">
+              <button id="btnAuthGd" class="btn primary small" data-i18n="connect">Connect</button>
+              <button id="btnDiscGd" class="btn danger small hidden" data-i18n="disconnect">Disconnect</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title"><span>Yandex Disk</span><span id="ydStatus" class="muted small">Off</span></div>
+            <div class="row gap">
+              <button id="btnAuthYd" class="btn primary small" data-i18n="connect">Connect</button>
+              <button id="btnDiscYd" class="btn danger small hidden" data-i18n="disconnect">Disconnect</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title" data-i18n="cloudTransfer">Cloud Transfer</div>
+          <div class="row gap" style="flex-wrap:wrap">
+            <select id="cloudKind"><option value="gdrive">Google Drive</option><option value="yadisk">Yandex Disk</option></select>
+            <select id="cloudDir"><option value="import">Cloud → TeleDrive</option><option value="export">TeleDrive → Cloud</option></select>
+            <input id="cloudRemotePath" type="text" value="/" placeholder="Cloud path (/)" />
+            <input id="cloudTelePath" type="text" value="/" placeholder="TeleDrive path (/)" />
+            <button id="btnCloudStart" class="btn primary small" data-i18n="startTransfer">Start</button>
+            <button id="btnCloudStop" class="btn danger small hidden" data-i18n="stop">Stop</button>
+          </div>
+          <pre id="cloudLog" class="cloud-log"></pre>
+        </div>
+      </div>
     </main>
   </div>
 

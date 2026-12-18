@@ -6,12 +6,14 @@ const { TeleEngine } = require('./src/engine');
 const { DriveServer, guessMime } = require('./src/server');
 const { MacMounter } = require('./src/mounter');
 const { checkGithubUpdate } = require('./src/updater');
+const { CloudSync } = require('./src/clouds');
 
 let win = null;
 let tray = null;
 let engine = null;
 let server = null;
 let mounter = null;
+let clouds = null;
 
 function send(ch, data) {
   if (win && !win.isDestroyed()) win.webContents.send(ch, data);
@@ -101,6 +103,7 @@ app.whenReady().then(async () => {
   engine = new TeleEngine({ dataDir, log });
   server = new DriveServer(engine, log);
   mounter = new MacMounter({ rclonePath, cacheDir: path.join(dataDir, 'rclone-cache'), log });
+  clouds = new CloudSync({ rclonePath, dataDir, log });
 
   engine.on('state', () => { send('state', fullState()); updateTray(); });
 
@@ -219,3 +222,12 @@ ipcMain.handle('setAutoLaunch', (_, v) => { app.setLoginItemSettings({ openAtLog
 ipcMain.handle('clearCache', () => { engine.cache.clear(); send('state', fullState()); });
 ipcMain.handle('checkUpdate', () => checkGithubUpdate(app.getVersion()));
 ipcMain.handle('openExternal', (_, url) => { if (/^https:\/\//.test(url)) shell.openExternal(url); });
+ipcMain.handle('cloudStatus', () => clouds.getStatus());
+ipcMain.handle('cloudAuth', (_, kind) => clouds.authorize(kind));
+ipcMain.handle('cloudDisconnect', (_, kind) => { clouds.removeRemote(kind); return clouds.getStatus(); });
+ipcMain.handle('cloudList', (_, { kind, path: p }) => clouds.listRemote(kind, p));
+ipcMain.handle('cloudTransfer', async (_, opts) => {
+  if (!server.port) await server.start();
+  return clouds.transfer({ ...opts, port: server.port, token: server.token }, (line) => send('cloudLog', line));
+});
+ipcMain.handle('cloudCancel', () => clouds.cancel());
