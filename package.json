@@ -1,0 +1,56 @@
+{
+  "name": "teledrive-mac",
+  "version": "1.0.0",
+  "description": "TeleDrive for macOS — Encrypted Telegram Cloud Drive with Streaming & Native Finder Mount",
+  "main": "main.js",
+  "author": "TeleDrive",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/core.test.js",
+    "build:mac": "electron-builder --mac dmg --arm64"
+  },
+  "build": {
+    "appId": "com.teledrive.mac",
+    "productName": "TeleDrive",
+    "mac": {
+      "category": "public.app-category.utilities",
+      "icon": "assets/icon.png",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["arm64"]
+        }
+      ]
+    },
+    "dmg": {
+      "title": "TeleDrive"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "renderer/**/*",
+      "assets/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor",
+        "to": "vendor",
+        "filter": ["**/*"]
+      }
+    ],
+    "directories": {
+      "output": "dist"
+    }
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "telegram": "^2.26.22"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  }
+}

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>TeleDrive</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="titlebar">
+    <span class="brand">TeleDrive</span>
+    <span id="statusBadge" class="badge">Connecting...</span>
+  </div>
+
+  <!-- Auth View -->
+  <div id="authView" class="hidden">
+    <div class="auth-card">
+      <h2>Sign in to Telegram</h2>
+      <p class="muted">Unlimited encrypted cloud drive backed by your private Telegram channel.</p>
+      <div class="auth-grid">
+        <div class="qr-box">
+          <img id="qrImg" alt="QR Code" />
+          <button id="btnQr" class="btn primary">Generate QR Code</button>
+        </div>
+        <div class="phone-box">
+          <input id="phoneInput" type="text" placeholder="+7 999 123 45 67" />
+          <button id="btnSendCode" class="btn">Send Code</button>
+          <input id="codeInput" type="text" placeholder="Login code" class="hidden" />
+          <input id="passInput" type="password" placeholder="2FA Password (if enabled)" class="hidden" />
+          <button id="btnVerifyCode" class="btn primary hidden">Sign In</button>
+        </div>
+      </div>
+      <div id="authErr" class="err"></div>
+    </div>
+  </div>
+
+  <!-- Main App View -->
+  <div id="appView" class="hidden">
+    <aside class="sidebar">
+      <div class="nav">
+        <button class="nav-item active" data-dir="/">All Files</button>
+        <button class="nav-item" data-dir="/.Trash">Trash</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Finder Mount</div>
+        <div id="mountStatus" class="muted small">Not mounted</div>
+        <div class="row gap">
+          <button id="btnMount" class="btn primary small">Mount</button>
+          <button id="btnFinder" class="btn small hidden">Open</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">E2EE Encryption</div>
+        <div id="encStatus" class="muted small">Disabled</div>
+        <input id="encInput" type="password" placeholder="Set / change password" />
+        <button id="btnSetEnc" class="btn small">Apply Key</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Storage & Cache</div>
+        <div id="statsText" class="muted small">0 files · 0 B</div>
+        <button id="btnClearCache" class="btn small">Clear Cache</button>
+      </div>
+
+      <button id="btnLogout" class="btn danger small" style="margin-top:auto">Sign Out</button>
+    </aside>
+
+    <main class="main" id="dropZone">
+      <header class="toolbar">
+        <div id="breadcrumbs" class="breadcrumbs">/</div>
+        <input id="searchInput" type="search" placeholder="Instant search..." />
+        <button id="btnNewFolder" class="btn small">+ Folder</button>
+        <button id="btnUpload" class="btn primary small">Upload</button>
+      </header>
+
+      <div id="transfers" class="transfers hidden"></div>
+      <div id="fileList" class="file-list"></div>
+    </main>
+  </div>
+
+  <!-- Media Preview Modal -->
+  <div id="previewModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <span id="previewTitle">Preview</span>
+        <button id="btnClosePreview" class="btn small">Close</button>
+      </div>
+      <div id="previewBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

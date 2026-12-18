@@ -1,0 +1,196 @@
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const EventEmitter = require('events');
+const { TgStorage } = require('./telegram');
+const { FileIndex, normPath } = require('./index');
+const { ChunkCache } = require('./cache');
+const { deriveKey, encryptBuffer, decryptBuffer, sha256 } = require('./crypto');
+
+const CHUNK_SIZE = 16 * 1024 * 1024; // 16 MB chunks for fast seekable streaming
+
+class TeleEngine extends EventEmitter {
+  constructor({ dataDir, log }) {
+    super();
+    this.dataDir = dataDir;
+    this.log = log || (() => {});
+    this.configPath = path.join(dataDir, 'config.json');
+    this.config = this._loadConfig();
+    this.index = new FileIndex(path.join(dataDir, 'index.json'));
+    this.cache = new ChunkCache(path.join(dataDir, 'cache'), this.config.cacheSizeGB || 5);
+    this.tg = new TgStorage({
+      apiId: this.config.apiId,
+      apiHash: this.config.apiHash,
+      sessionString: this.config.sessionString,
+      log: this.log,
+    });
+    this.encKey = null;
+    if (this.config.encPassword && this.index.data.salt) {
+      this.encKey = deriveKey(this.config.encPassword, this.index.data.salt).key;
+    }
+    this.transfers = new Map(); // id -> { id, name, type, progress, bytes, total, status }
+    this.status = 'disconnected';
+    this._syncTimer = null;
+  }
+
+  _loadConfig() {
+    try {
+      if (fs.existsSync(this.configPath)) return JSON.parse(fs.readFileSync(this.configPath, 'utf8'));
+    } catch {}
+    return { cacheSizeGB: 5, encrypt: false, autoMount: true };
+  }
+
+  saveConfig(patch = {}) {
+    Object.assign(this.config, patch);
+    fs.mkdirSync(this.dataDir, { recursive: true });
+    fs.writeFileSync(this.configPath, JSON.stringify(this.config, null, 2));
+  }
+
+  setEncryptionPassword(password) {
+    if (!password) {
+      this.encKey = null;
+      this.saveConfig({ encrypt: false, encPassword: '' });
+      return;
+    }
+    const { key, saltHex } = deriveKey(password, this.index.data.salt);
+    this.index.data.salt = saltHex;
+    this.index.save();
+    this.encKey = key;
+    this.saveConfig({ encrypt: true, encPassword: password });
+  }
+
+  async init() {
+    const ok = await this.tg.isAuthorized();
+    if (ok) {
+      this.status = 'connected';
+      await this.pullRemoteIndex().catch(() => {});
+    } else {
+      this.status = 'auth_required';
+    }
+    this.emitState();
+    return ok;
+  }
+
+  async pullRemoteIndex() {
+    const buf = await this.tg.loadIndexSnapshot();
+    if (!buf) return;
+    try {
+      const plain = this.encKey ? decryptBuffer(buf, this.encKey) : buf;
+      const remote = JSON.parse(plain.toString('utf8'));
+      if (remote && remote.entries && Object.keys(remote.entries).length > Object.keys(this.index.data.entries).length) {
+        this.index.data = remote;
+        this.index.save();
+        this.emitState();
+      }
+    } catch {}
+  }
+
+  async pushRemoteIndex() {
+    if (this.status !== 'connected') return;
+    const raw = Buffer.from(JSON.stringify(this.index.data), 'utf8');
+    const payload = this.encKey ? encryptBuffer(raw, this.encKey) : raw;
+    await this.tg.saveIndexSnapshot(payload).catch((e) => this.log('Index backup error:', e.message));
+  }
+
+  scheduleIndexBackup() {
+    clearTimeout(this._syncTimer);
+    this._syncTimer = setTimeout(() => this.pushRemoteIndex(), 5000);
+  }
+
+  emitState() {
+    this.emit('state', this.getState());
+  }
+
+  getState() {
+    return {
+      status: this.status,
+      user: this.tg.user ? { id: String(this.tg.user.id), name: this.tg.user.firstName || this.tg.user.username || 'User' } : null,
+      encrypt: !!this.encKey,
+      stats: this.index.stats(),
+      cacheBytes: this.cache.usageBytes(),
+      cacheMaxGB: this.config.cacheSizeGB || 5,
+      transfers: Array.from(this.transfers.values()),
+    };
+  }
+
+  async uploadBuffer(virtualPath, buf, mime) {
+    const vPath = normPath(virtualPath);
+    const hash = sha256(buf);
+    const existing = this.index.data.hashes[hash];
+    if (existing && existing.chunks && existing.chunks.length) {
+      this.log('Dedup hit for', vPath);
+      this.index.putFile(vPath, { size: buf.length, sha256: hash, chunks: existing.chunks, mime });
+      this.scheduleIndexBackup();
+      this.emitState();
+      return;
+    }
+
+    const id = 'up_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const tr = { id, name: path.basename(vPath), type: 'upload', progress: 0, bytes: 0, total: buf.length, status: 'uploading' };
+    this.transfers.set(id, tr);
+    this.emitState();
+
+    try {
+      const chunks = [];
+      const totalChunks = Math.max(1, Math.ceil(buf.length / CHUNK_SIZE));
+      for (let i = 0; i < totalChunks; i++) {
+        const start = i * CHUNK_SIZE;
+        const end = Math.min(buf.length, start + CHUNK_SIZE);
+        const slice = buf.subarray(start, end);
+        const enc = this.encKey ? encryptBuffer(slice, this.encKey) : slice;
+        const chunkName = `td_${hash.slice(0, 12)}_${i}.bin`;
+        const msgId = await this.tg.uploadChunk(enc, chunkName, (p) => {
+          tr.progress = Math.min(0.99, (i + p) / totalChunks);
+          tr.bytes = Math.round(tr.progress * buf.length);
+          this.emitState();
+        });
+        this.cache.put(msgId, slice);
+        chunks.push({ msgId, size: slice.length, encSize: enc.length });
+      }
+      this.index.putFile(vPath, { size: buf.length, sha256: hash, chunks, mime });
+      tr.progress = 1;
+      tr.bytes = buf.length;
+      tr.status = 'done';
+      this.scheduleIndexBackup();
+      this.emitState();
+      setTimeout(() => { this.transfers.delete(id); this.emitState(); }, 3000);
+    } catch (e) {
+      tr.status = 'error';
+      tr.error = e.message;
+      this.emitState();
+      throw e;
+    }
+  }
+
+  async readRange(virtualPath, start, end) {
+    const entry = this.index.get(virtualPath);
+    if (!entry || entry.type !== 'file') throw new Error('File not found');
+    if (entry.size === 0 || !entry.chunks.length) return Buffer.alloc(0);
+
+    const s = Math.max(0, start);
+    const e = Math.min(entry.size - 1, end);
+    if (s > e) return Buffer.alloc(0);
+
+    const outParts = [];
+    let offset = 0;
+    for (const chk of entry.chunks) {
+      const chkEnd = offset + chk.size - 1;
+      if (chkEnd >= s && offset <= e) {
+        let plain = this.cache.get(chk.msgId);
+        if (!plain) {
+          const raw = await this.tg.downloadChunk(chk.msgId);
+          plain = this.encKey ? decryptBuffer(raw, this.encKey) : raw;
+          this.cache.put(chk.msgId, plain);
+        }
+        const relStart = Math.max(0, s - offset);
+        const relEnd = Math.min(chk.size, e - offset + 1);
+        outParts.push(plain.subarray(relStart, relEnd));
+      }
+      offset += chk.size;
+      if (offset > e) break;
+    }
+    return Buffer.concat(outParts);
+  }
+}
+
+module.exports = { TeleEngine, CHUNK_SIZE };

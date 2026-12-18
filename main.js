@@ -1,0 +1,186 @@
+'use strict';
+const { app, BrowserWindow, Tray, Menu, ipcMain, dialog, shell, nativeImage } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const { TeleEngine } = require('./src/engine');
+const { DriveServer, guessMime } = require('./src/server');
+const { MacMounter } = require('./src/mounter');
+
+let win = null;
+let tray = null;
+let engine = null;
+let server = null;
+let mounter = null;
+
+function send(ch, data) {
+  if (win && !win.isDestroyed()) win.webContents.send(ch, data);
+}
+
+function log(...args) {
+  const line = args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ');
+  console.log('[TeleDrive]', line);
+  send('log', line);
+}
+
+function fullState() {
+  return {
+    ...(engine ? engine.getState() : { status: 'disconnected' }),
+    mounted: !!(mounter && mounter.mounted),
+    mountPoint: mounter ? mounter.mountPoint : '',
+    serverPort: server ? server.port : 0,
+  };
+}
+
+function updateTray() {
+  if (!tray) return;
+  const st = fullState();
+  const menu = Menu.buildFromTemplate([
+    { label: st.user ? `TeleDrive (${st.user.name})` : 'TeleDrive', enabled: false },
+    { type: 'separator' },
+    st.mounted
+      ? { label: 'Open in Finder', click: () => shell.openPath(st.mountPoint) }
+      : { label: 'Mount in Finder', enabled: st.status === 'connected', click: () => doMount().catch(() => {}) },
+    ...(st.mounted ? [{ label: 'Unmount Drive', click: () => doUnmount() }] : []),
+    { label: 'Show TeleDrive Window', click: () => { if (win) { win.show(); win.focus(); } } },
+    { type: 'separator' },
+    { label: 'Quit', click: () => app.quit() },
+  ]);
+  tray.setContextMenu(menu);
+}
+
+async function doMount() {
+  if (!server.port) await server.start();
+  await mounter.mount({ port: server.port, token: server.token, cacheSizeGB: engine.config.cacheSizeGB || 5 });
+  send('state', fullState());
+  updateTray();
+}
+
+async function doUnmount() {
+  if (mounter) await mounter.unmount();
+  send('state', fullState());
+  updateTray();
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 980,
+    height: 660,
+    minWidth: 780,
+    minHeight: 520,
+    titleBarStyle: 'hiddenInset',
+    vibrancy: 'under-window',
+    visualEffectState: 'active',
+    backgroundColor: '#111318',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.on('close', (e) => {
+    if (!app.isQuitting) { e.preventDefault(); win.hide(); }
+  });
+}
+
+app.whenReady().then(async () => {
+  const dataDir = path.join(app.getPath('userData'), 'data');
+  const rclonePath = app.isPackaged
+    ? path.join(process.resourcesPath, 'vendor', 'rclone')
+    : path.join(__dirname, 'vendor', 'rclone');
+
+  engine = new TeleEngine({ dataDir, log });
+  server = new DriveServer(engine, log);
+  mounter = new MacMounter({ rclonePath, cacheDir: path.join(dataDir, 'rclone-cache'), log });
+
+  engine.on('state', () => { send('state', fullState()); updateTray(); });
+
+  const iconImg = nativeImage.createFromPath(path.join(__dirname, 'assets', 'icon.png')).resize({ width: 18, height: 18 });
+  tray = new Tray(iconImg);
+  tray.setToolTip('TeleDrive');
+  tray.on('click', () => { if (win) { win.show(); win.focus(); } });
+
+  createWindow();
+  updateTray();
+
+  await server.start();
+  const ok = await engine.init().catch((e) => { log('Init error:', e.message); return false; });
+  if (ok && engine.config.autoMount) doMount().catch((e) => log('Auto-mount skipped:', e.message));
+});
+
+app.on('before-quit', async () => {
+  app.isQuitting = true;
+  if (mounter) await mounter.unmount().catch(() => {});
+  if (server) server.stop();
+});
+
+app.on('activate', () => { if (win) win.show(); });
+
+// IPC
+ipcMain.handle('getState', () => fullState());
+ipcMain.handle('loginQR', async () => {
+  const session = await engine.tg.loginQR((qr) => send('qr', qr), async () => '');
+  engine.saveConfig({ sessionString: session });
+  engine.status = 'connected';
+  await engine.pullRemoteIndex().catch(() => {});
+  send('state', fullState());
+  updateTray();
+  return true;
+});
+ipcMain.handle('sendCode', (_, phone) => engine.tg.sendCode(phone));
+ipcMain.handle('signInPhone', async (_, { phone, phoneCodeHash, code, password }) => {
+  const session = await engine.tg.signInPhone(phone, phoneCodeHash, code, password);
+  engine.saveConfig({ sessionString: session });
+  engine.status = 'connected';
+  await engine.pullRemoteIndex().catch(() => {});
+  send('state', fullState());
+  updateTray();
+  return true;
+});
+ipcMain.handle('logout', async () => {
+  await doUnmount();
+  engine.saveConfig({ sessionString: '' });
+  engine.status = 'auth_required';
+  send('state', fullState());
+  updateTray();
+});
+ipcMain.handle('listDir', (_, dir) => engine.index.list(dir || '/'));
+ipcMain.handle('search', (_, q) => engine.index.search(q));
+ipcMain.handle('mkdir', (_, p) => { engine.index.mkdir(p); engine.scheduleIndexBackup(); send('state', fullState()); });
+ipcMain.handle('uploadFiles', async (_, { dir, filePaths }) => {
+  const base = dir === '/' ? '' : dir;
+  for (const fp of filePaths) {
+    if (!fs.existsSync(fp) || fs.statSync(fp).isDirectory()) continue;
+    const buf = fs.readFileSync(fp);
+    await engine.uploadBuffer(`${base}/${path.basename(fp)}`, buf, guessMime(fp));
+  }
+  return true;
+});
+ipcMain.handle('pickAndUpload', async (_, dir) => {
+  const res = await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'] });
+  if (res.canceled) return false;
+  const base = dir === '/' ? '' : dir;
+  for (const fp of res.filePaths) {
+    const buf = fs.readFileSync(fp);
+    await engine.uploadBuffer(`${base}/${path.basename(fp)}`, buf, guessMime(fp));
+  }
+  return true;
+});
+ipcMain.handle('downloadFile', async (_, vPath) => {
+  const entry = engine.index.get(vPath);
+  if (!entry) throw new Error('Not found');
+  const res = await dialog.showSaveDialog(win, { defaultPath: path.basename(vPath) });
+  if (res.canceled) return false;
+  const buf = await engine.readRange(vPath, 0, entry.size - 1);
+  fs.writeFileSync(res.filePath, buf);
+  return true;
+});
+ipcMain.handle('trash', (_, p) => { engine.index.trash(p); engine.scheduleIndexBackup(); send('state', fullState()); });
+ipcMain.handle('restore', (_, p) => { engine.index.restore(p); engine.scheduleIndexBackup(); send('state', fullState()); });
+ipcMain.handle('rename', (_, { from, to }) => { engine.index.move(from, to); engine.scheduleIndexBackup(); send('state', fullState()); });
+ipcMain.handle('streamUrl', (_, p) => `http://127.0.0.1:${server.port}/stream?path=${encodeURIComponent(p)}&token=${server.token}`);
+ipcMain.handle('mount', () => doMount());
+ipcMain.handle('unmount', () => doUnmount());
+ipcMain.handle('openFinder', () => { if (mounter && mounter.mounted) shell.openPath(mounter.mountPoint); });
+ipcMain.handle('setEncryption', (_, pw) => { engine.setEncryptionPassword(pw); send('state', fullState()); });
+ipcMain.handle('clearCache', () => { engine.cache.clear(); send('state', fullState()); });
