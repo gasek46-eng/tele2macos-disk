@@ -18,6 +18,7 @@ class TgStorage {
     this.client = null;
     this.channel = null;
     this.user = null;
+    this.topics = new Map(); // title -> id
   }
 
   async connect() {
@@ -96,29 +97,87 @@ class TgStorage {
       new Promise((_, rej) => setTimeout(() => rej(new Error('Timed out loading dialogs')), 15000)),
     ]);
     for (const d of dialogs) {
-      if (d.isChannel && d.title === CHANNEL_TITLE && d.entity && d.entity.creator) {
+      if ((d.isChannel || d.isGroup) && d.title === CHANNEL_TITLE && d.entity && d.entity.creator && d.entity.megagroup) {
         this.channel = d.entity;
+        if (!this.channel.forum) {
+          await this.client.invoke(new Api.channels.ToggleForum({ channel: this.channel, enabled: true })).catch(() => {});
+        }
         return this.channel;
       }
     }
     const res = await this.client.invoke(new Api.channels.CreateChannel({
       title: CHANNEL_TITLE,
-      about: 'TeleDrive encrypted cloud storage',
-      broadcast: true,
+      about: 'TeleDrive cloud storage group',
+      megagroup: true,
     }));
     this.channel = res.chats[0];
-    this.log('Created private channel:', CHANNEL_TITLE);
+    await this.client.invoke(new Api.channels.ToggleForum({ channel: this.channel, enabled: true })).catch(() => {});
+    this.log('Created private forum group:', CHANNEL_TITLE);
     return this.channel;
   }
 
-  async uploadChunk(buf, name, onProgress) {
+  async listTopics() {
+    await this.ensureChannel();
+    if (!this.channel.megagroup) return [];
+    try {
+      const res = await this.client.invoke(new Api.channels.GetForumTopics({
+        channel: this.channel,
+        offsetDate: 0,
+        offsetId: 0,
+        offsetTopic: 0,
+        limit: 100,
+      }));
+      const list = (res.topics || []).map((t) => ({ id: t.id, title: t.title }));
+      this.topics.clear();
+      for (const t of list) this.topics.set(t.title, t.id);
+      return list;
+    } catch {
+      return [];
+    }
+  }
+
+  async createTopic(title) {
+    await this.ensureChannel();
+    if (!this.channel.megagroup) throw new Error('Current storage is a channel, not a forum group');
+    const clean = String(title || '').trim();
+    if (!clean) throw new Error('Empty topic title');
+    if (this.topics.has(clean)) return { id: this.topics.get(clean), title: clean };
+    const res = await this.client.invoke(new Api.channels.CreateForumTopic({
+      channel: this.channel,
+      title: clean,
+    }));
+    let id = null;
+    for (const u of res.updates || []) {
+      if (u.message && u.message.id) { id = u.message.id; break; }
+    }
+    if (id) this.topics.set(clean, id);
+    else await this.listTopics();
+    return { id: this.topics.get(clean) || id, title: clean };
+  }
+
+  async ensureTopicForPath(vPath) {
+    await this.ensureChannel();
+    if (!this.channel.megagroup) return undefined;
+    const parts = String(vPath || '').split('/').filter(Boolean);
+    if (parts.length <= 1) return 1; // General topic
+    const top = parts[0];
+    if (top === '.Trash') return 1;
+    if (!this.topics.size) await this.listTopics();
+    if (this.topics.has(top)) return this.topics.get(top);
+    const created = await this.createTopic(top).catch(() => null);
+    return (created && created.id) || 1;
+  }
+
+  async uploadChunk(buf, name, onProgress, topicId) {
     await this.ensureChannel();
     const file = new CustomFile(name, buf.length, '', buf);
-    const msg = await this.client.sendFile(this.channel, {
+    const opts = {
       file,
       forceDocument: true,
       progressCallback: (p) => { if (onProgress) onProgress(p); },
-    });
+    };
+    if (topicId && this.channel.megagroup) opts.replyTo = topicId;
+    const msg = await this.client.sendFile(this.channel, opts);
     return msg.id;
   }
 

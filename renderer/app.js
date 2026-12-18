@@ -12,7 +12,7 @@ const I18N = {
   en: {
     authTitle: 'Sign in to Telegram', authSub: 'Unlimited encrypted cloud drive backed by your private Telegram channel.',
     genQr: 'Generate QR Code', submit2fa: 'Submit 2FA', sendCode: 'Send Code', signIn: 'Sign In',
-    allFiles: 'All Files', trash: 'Trash', cloudsTab: 'Clouds (Sync)', finderMount: 'Finder Mount', open: 'Open',
+    allFiles: 'All Files', trash: 'Trash', cloudsTab: 'Clouds (Sync)', topicsTitle: 'Group Topics', finderMount: 'Finder Mount', open: 'Open',
     connect: 'Connect', disconnect: 'Disconnect', cloudTransfer: 'Cloud Transfer', startTransfer: 'Start', stop: 'Stop',
     e2eeTitle: 'E2EE & Format', applyKey: 'Apply Key', nativeTg: 'Readable in Telegram (<2GB, no E2EE)',
     storageCache: 'Storage & Cache', clearCache: 'Clear Cache', checkUpdate: 'Updates', signOut: 'Sign Out',
@@ -27,7 +27,7 @@ const I18N = {
   ru: {
     authTitle: 'Вход в Telegram', authSub: 'Безлимитное зашифрованное облако на базе вашего приватного канала Telegram.',
     genQr: 'Создать QR-код', submit2fa: 'Подтвердить 2FA', sendCode: 'Отправить код', signIn: 'Войти',
-    allFiles: 'Все файлы', trash: 'Корзина', cloudsTab: 'Облака (Перенос)', finderMount: 'Диск в Finder', open: 'Открыть',
+    allFiles: 'Все файлы', trash: 'Корзина', cloudsTab: 'Облака (Перенос)', topicsTitle: 'Разделы группы', finderMount: 'Диск в Finder', open: 'Открыть',
     connect: 'Подключить', disconnect: 'Отключить', cloudTransfer: 'Перенос между облаками', startTransfer: 'Старт', stop: 'Стоп',
     e2eeTitle: 'Шифрование и формат', applyKey: 'Применить ключ', nativeTg: 'Читаемо в Telegram (<2 ГБ, без E2EE)',
     storageCache: 'Хранилище и кэш', clearCache: 'Очистить кэш', checkUpdate: 'Обновления', signOut: 'Выйти',
@@ -183,6 +183,7 @@ function applyState(s) {
     lastAuth = authed;
     lastFileCount = s.stats ? s.stats.files + s.stats.dirs : 0;
     refreshDir();
+    refreshTopics();
   } else {
     lastAuth = authed;
   }
@@ -275,6 +276,31 @@ $('btnCloudStart').onclick = async () => {
   }
 };
 $('btnCloudStop').onclick = () => window.td.cloudCancel();
+
+async function refreshTopics() {
+  const list = await window.td.listTopics().catch(() => []);
+  const box = $('topicsList');
+  box.innerHTML = '';
+  for (const tp of list) {
+    if (!tp.title || tp.id === 1) continue;
+    const b = document.createElement('button');
+    b.className = 'nav-item';
+    b.textContent = '# ' + tp.title;
+    b.onclick = () => {
+      $('fileList').classList.remove('hidden');
+      $('cloudsView').classList.add('hidden');
+      curDir = '/' + tp.title;
+      refreshDir();
+    };
+    box.appendChild(b);
+  }
+}
+$('btnNewTopic').onclick = async () => {
+  const title = prompt(lang === 'ru' ? 'Название раздела (темы):' : 'Topic name:');
+  if (!title || !title.trim()) return;
+  await window.td.createTopic(title.trim()).catch((e) => alert(e.message));
+  refreshTopics();
+};
 $('searchInput').oninput = () => refreshDir();
 $('btnNewFolder').onclick = async () => {
   const name = prompt('Folder name:');

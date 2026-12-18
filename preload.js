@@ -33,6 +33,8 @@ contextBridge.exposeInMainWorld('td', {
   cloudList: (kind, path) => ipcRenderer.invoke('cloudList', { kind, path }),
   cloudTransfer: (opts) => ipcRenderer.invoke('cloudTransfer', opts),
   cloudCancel: () => ipcRenderer.invoke('cloudCancel'),
+  listTopics: () => ipcRenderer.invoke('listTopics'),
+  createTopic: (title) => ipcRenderer.invoke('createTopic', title),
   onState: (cb) => ipcRenderer.on('state', (_, s) => cb(s)),
   onQr: (cb) => ipcRenderer.on('qr', (_, dataUrl) => cb(dataUrl)),
   onNeed2fa: (cb) => ipcRenderer.on('need2fa', (_, hint) => cb(hint)),

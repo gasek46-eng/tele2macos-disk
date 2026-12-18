@@ -231,3 +231,11 @@ ipcMain.handle('cloudTransfer', async (_, opts) => {
   return clouds.transfer({ ...opts, port: server.port, token: server.token }, (line) => send('cloudLog', line));
 });
 ipcMain.handle('cloudCancel', () => clouds.cancel());
+ipcMain.handle('listTopics', () => engine.tg.listTopics());
+ipcMain.handle('createTopic', async (_, title) => {
+  const t = await engine.tg.createTopic(title);
+  engine.index.mkdir('/' + t.title);
+  engine.scheduleIndexBackup();
+  send('state', fullState());
+  return t;
+});

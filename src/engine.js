@@ -148,6 +148,7 @@ class TeleEngine extends EventEmitter {
     this.emitState();
 
     try {
+      const topicId = await this.tg.ensureTopicForPath(vPath).catch(() => undefined);
       const chunkSz = useNative ? Math.max(1, buf.length) : CHUNK_SIZE;
       const chunks = [];
       const totalChunks = Math.max(1, Math.ceil(buf.length / chunkSz));
@@ -163,7 +164,7 @@ class TeleEngine extends EventEmitter {
           const dt = Math.max(0.2, (Date.now() - t0) / 1000);
           tr.speedBps = Math.round(tr.bytes / dt);
           this.emitState(true);
-        });
+        }, topicId);
         this.cache.put(msgId, slice);
         chunks.push({ msgId, size: slice.length, encSize: enc.length });
       }
@@ -213,6 +214,7 @@ class TeleEngine extends EventEmitter {
 
     const fh = await fs.promises.open(localPath, 'r');
     try {
+      const topicId = await this.tg.ensureTopicForPath(vPath).catch(() => undefined);
       const chunkSz = useNative ? Math.max(1, totalSize) : CHUNK_SIZE;
       const chunks = [];
       const totalChunks = Math.max(1, Math.ceil(totalSize / chunkSz));
@@ -229,7 +231,7 @@ class TeleEngine extends EventEmitter {
           const dt = Math.max(0.2, (Date.now() - t0) / 1000);
           tr.speedBps = Math.round(tr.bytes / dt);
           this.emitState(true);
-        });
+        }, topicId);
         this.cache.put(msgId, slice);
         chunks.push({ msgId, size: slice.length, encSize: enc.length });
       }
