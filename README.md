@@ -8,6 +8,11 @@ Encrypted Telegram-backed virtual cloud drive for macOS with seekable media stre
 
 👉 **[Download latest `.dmg` (Apple Silicon & Intel)](https://github.com/gasek46-eng/tele2macos-disk/releases/latest)**
 
+## Screenshots
+| TeleDrive App | E2EE Mode (AES-256-GCM) | Private Telegram Channel |
+| :---: | :---: | :---: |
+| ![TeleDrive App](assets/screenshots/app-main.jpg) | ![TeleDrive E2EE](assets/screenshots/app-e2ee.jpg) | ![Telegram Channel](assets/screenshots/telegram-channel.jpg) |
+
 [Полная инструкция на русском ниже](#инструкция-для-пользователя-ru)
 
 ## Quick Start (EN)
