@@ -63,7 +63,6 @@ class TgStorage {
       }
     );
     this.user = user;
-    await this.ensureChannel();
     return this.getSessionString();
   }
 
@@ -87,13 +86,15 @@ class TgStorage {
       }
     }
     this.user = await this.client.getMe();
-    await this.ensureChannel();
     return this.getSessionString();
   }
 
   async ensureChannel() {
     if (this.channel) return this.channel;
-    const dialogs = await this.client.getDialogs({ limit: 100 });
+    const dialogs = await Promise.race([
+      this.client.getDialogs({ limit: 100 }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('Timed out loading dialogs')), 15000)),
+    ]);
     for (const d of dialogs) {
       if (d.isChannel && d.title === CHANNEL_TITLE && d.entity && d.entity.creator) {
         this.channel = d.entity;

@@ -116,25 +116,43 @@ app.on('before-quit', async () => {
 
 app.on('activate', () => { if (win) win.show(); });
 
-// IPC
-ipcMain.handle('getState', () => fullState());
-ipcMain.handle('loginQR', async () => {
-  const session = await engine.tg.loginQR((qr) => send('qr', qr), async () => '');
+let pending2faResolve = null;
+
+function finishAuth(session) {
   engine.saveConfig({ sessionString: session });
   engine.status = 'connected';
-  await engine.pullRemoteIndex().catch(() => {});
   send('state', fullState());
   updateTray();
+  engine.tg.ensureChannel()
+    .then(() => engine.pullRemoteIndex())
+    .then(() => { send('state', fullState()); updateTray(); })
+    .catch((e) => log('Post-auth sync:', e.message));
+}
+
+// IPC
+ipcMain.handle('getState', () => fullState());
+ipcMain.handle('submit2fa', (_, pw) => {
+  if (pending2faResolve) {
+    const r = pending2faResolve;
+    pending2faResolve = null;
+    r(pw || '');
+  }
+});
+ipcMain.handle('loginQR', async () => {
+  const session = await engine.tg.loginQR(
+    (qr) => send('qr', qr),
+    (hint) => new Promise((resolve) => {
+      pending2faResolve = resolve;
+      send('need2fa', hint || '');
+    })
+  );
+  finishAuth(session);
   return true;
 });
 ipcMain.handle('sendCode', (_, phone) => engine.tg.sendCode(phone));
 ipcMain.handle('signInPhone', async (_, { phone, phoneCodeHash, code, password }) => {
   const session = await engine.tg.signInPhone(phone, phoneCodeHash, code, password);
-  engine.saveConfig({ sessionString: session });
-  engine.status = 'connected';
-  await engine.pullRemoteIndex().catch(() => {});
-  send('state', fullState());
-  updateTray();
+  finishAuth(session);
   return true;
 });
 ipcMain.handle('logout', async () => {

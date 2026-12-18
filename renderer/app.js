@@ -122,8 +122,22 @@ function applyState(s) {
 }
 
 // Auth
-$('btnQr').onclick = () => window.td.loginQR().catch((e) => { $('authErr').textContent = e.message; });
+$('btnQr').onclick = () => {
+  $('authErr').textContent = '';
+  window.td.loginQR().catch((e) => { $('authErr').textContent = e.message; });
+};
 window.td.onQr((url) => { $('qrImg').src = url; });
+window.td.onNeed2fa((hint) => {
+  $('qr2faInput').placeholder = hint ? `2FA Password (${hint})` : '2FA Password';
+  $('qr2faInput').classList.remove('hidden');
+  $('btnQr2fa').classList.remove('hidden');
+  $('qr2faInput').focus();
+});
+$('btnQr2fa').onclick = () => {
+  window.td.submit2fa($('qr2faInput').value);
+  $('qr2faInput').classList.add('hidden');
+  $('btnQr2fa').classList.add('hidden');
+};
 $('btnSendCode').onclick = async () => {
   try {
     const res = await window.td.sendCode($('phoneInput').value.trim());

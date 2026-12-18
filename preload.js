@@ -4,6 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('td', {
   getState: () => ipcRenderer.invoke('getState'),
   loginQR: () => ipcRenderer.invoke('loginQR'),
+  submit2fa: (pw) => ipcRenderer.invoke('submit2fa', pw),
   sendCode: (phone) => ipcRenderer.invoke('sendCode', phone),
   signInPhone: (args) => ipcRenderer.invoke('signInPhone', args),
   logout: () => ipcRenderer.invoke('logout'),
@@ -24,5 +25,6 @@ contextBridge.exposeInMainWorld('td', {
   clearCache: () => ipcRenderer.invoke('clearCache'),
   onState: (cb) => ipcRenderer.on('state', (_, s) => cb(s)),
   onQr: (cb) => ipcRenderer.on('qr', (_, dataUrl) => cb(dataUrl)),
+  onNeed2fa: (cb) => ipcRenderer.on('need2fa', (_, hint) => cb(hint)),
   onLog: (cb) => ipcRenderer.on('log', (_, msg) => cb(msg)),
 });
