@@ -1,6 +1,6 @@
 {
   "name": "teledrive-mac",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "description": "TeleDrive for macOS — Encrypted Telegram Cloud Drive with Streaming & Native Finder Mount",
   "main": "main.js",
   "author": "TeleDrive",

@@ -32,6 +32,7 @@ class TeleEngine extends EventEmitter {
     this.transfers = new Map(); // id -> { id, name, type, progress, bytes, total, status }
     this.status = 'disconnected';
     this._syncTimer = null;
+    this._lastEmit = 0;
   }
 
   _loadConfig() {
@@ -107,7 +108,10 @@ class TeleEngine extends EventEmitter {
     this._syncTimer = setTimeout(() => this.pushRemoteIndex(), 5000);
   }
 
-  emitState() {
+  emitState(throttled = false) {
+    const now = Date.now();
+    if (throttled && now - this._lastEmit < 250) return;
+    this._lastEmit = now;
     this.emit('state', this.getState());
   }
 
@@ -158,7 +162,7 @@ class TeleEngine extends EventEmitter {
           tr.bytes = Math.round(tr.progress * buf.length);
           const dt = Math.max(0.2, (Date.now() - t0) / 1000);
           tr.speedBps = Math.round(tr.bytes / dt);
-          this.emitState();
+          this.emitState(true);
         });
         this.cache.put(msgId, slice);
         chunks.push({ msgId, size: slice.length, encSize: enc.length });
@@ -224,7 +228,7 @@ class TeleEngine extends EventEmitter {
           tr.bytes = Math.round(tr.progress * totalSize);
           const dt = Math.max(0.2, (Date.now() - t0) / 1000);
           tr.speedBps = Math.round(tr.bytes / dt);
-          this.emitState();
+          this.emitState(true);
         });
         this.cache.put(msgId, slice);
         chunks.push({ msgId, size: slice.length, encSize: enc.length });

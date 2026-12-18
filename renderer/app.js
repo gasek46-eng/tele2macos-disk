@@ -4,6 +4,8 @@ const $ = (id) => document.getElementById(id);
 let curDir = '/';
 let phoneCodeHash = '';
 let state = {};
+let lastAuth = false;
+let lastFileCount = -1;
 let lang = localStorage.getItem('td_lang') || (navigator.language.startsWith('ru') ? 'ru' : 'en');
 
 const I18N = {
@@ -177,7 +179,13 @@ function applyState(s) {
   } else {
     trBox.classList.add('hidden');
   }
-  if (authed) refreshDir();
+  if (authed && (!lastAuth || (s.stats && s.stats.files + s.stats.dirs !== lastFileCount))) {
+    lastAuth = authed;
+    lastFileCount = s.stats ? s.stats.files + s.stats.dirs : 0;
+    refreshDir();
+  } else {
+    lastAuth = authed;
+  }
 }
 
 // Auth

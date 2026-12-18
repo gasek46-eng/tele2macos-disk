@@ -4,6 +4,8 @@ const crypto = require('crypto');
 const { URL } = require('url');
 const { normPath } = require('./index');
 
+const JUNK_RE = /(^|\/)(\.DS_Store|\._.*|\.Spotlight-V100|\.Trashes|\.fseventsd|\.TemporaryItems)(\/|$)/;
+
 const MIME = {
   '.mp4': 'video/mp4', '.mkv': 'video/x-matroska', '.mov': 'video/quicktime', '.webm': 'video/webm',
   '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.flac': 'audio/flac', '.m4a': 'audio/mp4',
@@ -44,6 +46,7 @@ class DriveServer {
     this.token = crypto.randomBytes(16).toString('hex');
     this.port = 0;
     this.server = null;
+    this.junkStore = new Map(); // in-memory store for macOS .DS_Store / ._* files
   }
 
   start() {
@@ -91,6 +94,13 @@ class DriveServer {
     }
 
     if (method === 'PROPFIND') {
+      if (JUNK_RE.test(reqPath)) {
+        const j = this.junkStore.get(reqPath);
+        if (!j) { res.writeHead(404); return res.end(); }
+        const xml = `<?xml version="1.0" encoding="utf-8"?><D:multistatus xmlns:D="DAV:">${propXml(encodeURI(reqPath), j)}</D:multistatus>`;
+        res.writeHead(207, { 'Content-Type': 'application/xml; charset=utf-8' });
+        return res.end(xml);
+      }
       const entry = this.engine.index.get(reqPath);
       if (!entry) { res.writeHead(404); return res.end(); }
       const depth = req.headers.depth || '1';
@@ -107,6 +117,12 @@ class DriveServer {
     }
 
     if (method === 'GET' || method === 'HEAD') {
+      if (JUNK_RE.test(reqPath)) {
+        const j = this.junkStore.get(reqPath);
+        if (!j || j.type !== 'file') { res.writeHead(404); return res.end(); }
+        res.writeHead(200, { 'Content-Length': j.buf.length, 'Content-Type': 'application/octet-stream' });
+        return res.end(method === 'HEAD' ? undefined : j.buf);
+      }
       const entry = this.engine.index.get(reqPath);
       if (!entry || entry.type !== 'file') { res.writeHead(404); return res.end(); }
       const mime = entry.mime || guessMime(reqPath);
@@ -140,6 +156,11 @@ class DriveServer {
     }
 
     if (method === 'MKCOL') {
+      if (JUNK_RE.test(reqPath)) {
+        this.junkStore.set(reqPath, { type: 'dir', mtime: Date.now() });
+        res.writeHead(201);
+        return res.end();
+      }
       this.engine.index.mkdir(reqPath);
       this.engine.scheduleIndexBackup();
       this.engine.emitState();
@@ -151,12 +172,22 @@ class DriveServer {
       const chunks = [];
       for await (const c of req) chunks.push(c);
       const buf = Buffer.concat(chunks);
+      if (JUNK_RE.test(reqPath)) {
+        this.junkStore.set(reqPath, { type: 'file', size: buf.length, buf, mtime: Date.now() });
+        res.writeHead(201);
+        return res.end();
+      }
       await this.engine.uploadBuffer(reqPath, buf, guessMime(reqPath));
       res.writeHead(201);
       return res.end();
     }
 
     if (method === 'DELETE') {
+      if (JUNK_RE.test(reqPath)) {
+        this.junkStore.delete(reqPath);
+        res.writeHead(204);
+        return res.end();
+      }
       const ok = this.engine.index.trash(reqPath);
       this.engine.scheduleIndexBackup();
       this.engine.emitState();
