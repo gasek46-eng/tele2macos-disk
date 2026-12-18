@@ -318,6 +318,15 @@ dz.ondrop = async (e) => {
   if (files.length) { await window.td.uploadFiles(curDir, files); refreshDir(); }
 };
 
+let theme = localStorage.getItem('td_theme') || 'dark';
+function applyTheme() {
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem('td_theme', theme);
+  $('btnTheme').textContent = theme === 'dark' ? '☀️' : '🌙';
+}
+$('btnTheme').onclick = () => { theme = theme === 'dark' ? 'light' : 'dark'; applyTheme(); };
+applyTheme();
+
 $('btnLang').onclick = () => { lang = lang === 'ru' ? 'en' : 'ru'; applyLang(); };
 applyLang();
 window.td.onState(applyState);
