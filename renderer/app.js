@@ -52,6 +52,28 @@ function applyLang() {
   if (state && state.status) applyState(state);
 }
 
+function askInput(title, initial = '') {
+  return new Promise((resolve) => {
+    $('promptTitle').textContent = title;
+    $('promptInput').value = initial;
+    $('promptModal').classList.remove('hidden');
+    $('promptInput').focus();
+    const cleanup = (val) => {
+      $('promptModal').classList.add('hidden');
+      $('btnOkPrompt').onclick = null;
+      $('btnCancelPrompt').onclick = null;
+      $('promptInput').onkeydown = null;
+      resolve(val);
+    };
+    $('btnOkPrompt').onclick = () => cleanup($('promptInput').value.trim());
+    $('btnCancelPrompt').onclick = () => cleanup(null);
+    $('promptInput').onkeydown = (e) => {
+      if (e.key === 'Enter') cleanup($('promptInput').value.trim());
+      if (e.key === 'Escape') cleanup(null);
+    };
+  });
+}
+
 function fmtBytes(b) {
   if (!b) return '0 B';
   const u = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -109,7 +131,7 @@ async function refreshDir() {
       const rn = document.createElement('button');
       rn.className = 'btn small'; rn.textContent = t('rename');
       rn.onclick = async () => {
-        const next = prompt(t('rename') + ':', it.name);
+        const next = await askInput(t('rename'), it.name);
         if (!next || next === it.name) return;
         const parent = it.path.slice(0, it.path.lastIndexOf('/')) || '';
         await window.td.rename(it.path, `${parent}/${next.trim()}`);
@@ -296,9 +318,9 @@ async function refreshTopics() {
   }
 }
 $('btnNewTopic').onclick = async () => {
-  const title = prompt(lang === 'ru' ? 'Название раздела (темы):' : 'Topic name:');
-  if (!title || !title.trim()) return;
-  await window.td.createTopic(title.trim()).catch((e) => alert(e.message));
+  const title = await askInput(lang === 'ru' ? 'Название раздела (темы)' : 'Topic name');
+  if (!title) return;
+  await window.td.createTopic(title).catch((e) => alert(e.message));
   refreshTopics();
 };
 $('searchInput').oninput = () => refreshDir();
@@ -313,9 +335,9 @@ $('btnSyncTg').onclick = async () => {
   finally { $('btnSyncTg').disabled = false; }
 };
 $('btnNewFolder').onclick = async () => {
-  const name = prompt('Folder name:');
+  const name = await askInput(lang === 'ru' ? 'Название папки' : 'Folder name');
   if (!name) return;
-  await window.td.mkdir((curDir === '/' ? '' : curDir) + '/' + name.trim());
+  await window.td.mkdir((curDir === '/' ? '' : curDir) + '/' + name);
   refreshDir();
 };
 $('btnUpload').onclick = () => window.td.pickAndUpload(curDir).then(() => refreshDir());

@@ -147,6 +147,20 @@
     </div>
   </div>
 
+  <!-- Input Prompt Modal (replaces unsupported Electron window.prompt) -->
+  <div id="promptModal" class="modal hidden">
+    <div class="modal-content" style="width:360px">
+      <div class="modal-header">
+        <span id="promptTitle">Input</span>
+        <button id="btnCancelPrompt" class="btn small">×</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;align-items:stretch">
+        <input id="promptInput" type="text" />
+        <button id="btnOkPrompt" class="btn primary">OK</button>
+      </div>
+    </div>
+  </div>
+
   <script src="app.js"></script>
 </body>
 </html>
