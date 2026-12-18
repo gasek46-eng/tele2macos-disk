@@ -4,6 +4,42 @@ const $ = (id) => document.getElementById(id);
 let curDir = '/';
 let phoneCodeHash = '';
 let state = {};
+let lang = localStorage.getItem('td_lang') || (navigator.language.startsWith('ru') ? 'ru' : 'en');
+
+const I18N = {
+  en: {
+    authTitle: 'Sign in to Telegram', authSub: 'Unlimited encrypted cloud drive backed by your private Telegram channel.',
+    genQr: 'Generate QR Code', submit2fa: 'Submit 2FA', sendCode: 'Send Code', signIn: 'Sign In',
+    allFiles: 'All Files', trash: 'Trash', finderMount: 'Finder Mount', open: 'Open',
+    e2eeTitle: 'E2EE & Format', applyKey: 'Apply Key', nativeTg: 'Readable in Telegram (<2GB, no E2EE)',
+    storageCache: 'Storage & Cache', clearCache: 'Clear Cache', signOut: 'Sign Out',
+    newFolder: '+ Folder', upload: 'Upload', searchPh: 'Instant search...', encPh: 'Set / change password',
+    emptyDir: 'Empty folder — drop files here to upload', save: 'Save', restore: 'Restore', del: 'Delete', toTrash: 'Trash',
+    mount: 'Mount', unmount: 'Unmount', mountedAt: 'Mounted at', notMounted: 'Not mounted',
+    encOn: 'Enabled (AES-256-GCM)', encOff: 'Disabled', signInReq: 'Sign in required', connected: 'Connected',
+  },
+  ru: {
+    authTitle: 'Вход в Telegram', authSub: 'Безлимитное зашифрованное облако на базе вашего приватного канала Telegram.',
+    genQr: 'Создать QR-код', submit2fa: 'Подтвердить 2FA', sendCode: 'Отправить код', signIn: 'Войти',
+    allFiles: 'Все файлы', trash: 'Корзина', finderMount: 'Диск в Finder', open: 'Открыть',
+    e2eeTitle: 'Шифрование и формат', applyKey: 'Применить ключ', nativeTg: 'Читаемо в Telegram (<2 ГБ, без E2EE)',
+    storageCache: 'Хранилище и кэш', clearCache: 'Очистить кэш', signOut: 'Выйти',
+    newFolder: '+ Папка', upload: 'Загрузить', searchPh: 'Мгновенный поиск...', encPh: 'Задать / сменить пароль',
+    emptyDir: 'Папка пуста — перетащите файлы сюда для загрузки', save: 'Скачать', restore: 'Восстановить', del: 'Удалить', toTrash: 'В корзину',
+    mount: 'Подключить', unmount: 'Отключить', mountedAt: 'Подключено:', notMounted: 'Не подключено',
+    encOn: 'Включено (AES-256-GCM)', encOff: 'Отключено', signInReq: 'Требуется вход', connected: 'Подключено',
+  },
+};
+const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
+
+function applyLang() {
+  localStorage.setItem('td_lang', lang);
+  $('btnLang').textContent = lang === 'ru' ? 'EN' : 'RU';
+  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  $('searchInput').placeholder = t('searchPh');
+  $('encInput').placeholder = t('encPh');
+  if (state && state.status) applyState(state);
+}
 
 function fmtBytes(b) {
   if (!b) return '0 B';
@@ -32,7 +68,7 @@ async function refreshDir() {
   renderBreadcrumbs();
   const list = $('fileList');
   if (!items.length) {
-    list.innerHTML = '<div class="muted" style="padding:24px;text-align:center">Empty folder — drop files here to upload</div>';
+    list.innerHTML = `<div class="muted" style="padding:24px;text-align:center">${t('emptyDir')}</div>`;
     return;
   }
   list.innerHTML = '';
@@ -54,18 +90,18 @@ async function refreshDir() {
     const act = row.querySelector('.file-actions');
     if (it.type === 'file') {
       const dl = document.createElement('button');
-      dl.className = 'btn small'; dl.textContent = 'Save';
+      dl.className = 'btn small'; dl.textContent = t('save');
       dl.onclick = () => window.td.downloadFile(it.path);
       act.appendChild(dl);
     }
     if (isTrash) {
       const rs = document.createElement('button');
-      rs.className = 'btn small'; rs.textContent = 'Restore';
+      rs.className = 'btn small'; rs.textContent = t('restore');
       rs.onclick = async () => { await window.td.restore(it.path); refreshDir(); };
       act.appendChild(rs);
     }
     const del = document.createElement('button');
-    del.className = 'btn danger small'; del.textContent = isTrash ? 'Delete' : 'Trash';
+    del.className = 'btn danger small'; del.textContent = isTrash ? t('del') : t('toTrash');
     del.onclick = async () => { await window.td.trash(it.path); refreshDir(); };
     act.appendChild(del);
     list.appendChild(row);
@@ -94,14 +130,14 @@ function applyState(s) {
   const authed = s.status === 'connected';
   $('authView').classList.toggle('hidden', authed);
   $('appView').classList.toggle('hidden', !authed);
-  $('statusBadge').textContent = authed ? (s.user ? s.user.name : 'Connected') : 'Sign in required';
+  $('statusBadge').textContent = authed ? (s.user ? s.user.name : t('connected')) : t('signInReq');
   $('statusBadge').classList.toggle('ok', authed);
 
-  $('mountStatus').textContent = s.mounted ? `Mounted at ${s.mountPoint}` : 'Not mounted';
-  $('btnMount').textContent = s.mounted ? 'Unmount' : 'Mount';
+  $('mountStatus').textContent = s.mounted ? `${t('mountedAt')} ${s.mountPoint}` : t('notMounted');
+  $('btnMount').textContent = s.mounted ? t('unmount') : t('mount');
   $('btnFinder').classList.toggle('hidden', !s.mounted);
 
-  $('encStatus').textContent = s.encrypt ? 'Enabled (AES-256-GCM)' : 'Disabled';
+  $('encStatus').textContent = s.encrypt ? t('encOn') : t('encOff');
   $('chkNative').checked = !!s.nativeFiles;
   $('chkNative').disabled = !!s.encrypt;
   if (s.stats) {
@@ -197,5 +233,7 @@ dz.ondrop = async (e) => {
   if (files.length) { await window.td.uploadFiles(curDir, files); refreshDir(); }
 };
 
+$('btnLang').onclick = () => { lang = lang === 'ru' ? 'en' : 'ru'; applyLang(); };
+applyLang();
 window.td.onState(applyState);
 window.td.getState().then(applyState);

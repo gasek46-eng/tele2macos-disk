@@ -8,27 +8,30 @@
 <body>
   <div id="titlebar">
     <span class="brand">TeleDrive</span>
-    <span id="statusBadge" class="badge">Connecting...</span>
+    <div class="row gap" style="-webkit-app-region:no-drag">
+      <button id="btnLang" class="btn small">EN</button>
+      <span id="statusBadge" class="badge">Connecting...</span>
+    </div>
   </div>
 
   <!-- Auth View -->
   <div id="authView" class="hidden">
     <div class="auth-card">
-      <h2>Sign in to Telegram</h2>
-      <p class="muted">Unlimited encrypted cloud drive backed by your private Telegram channel.</p>
+      <h2 data-i18n="authTitle">Sign in to Telegram</h2>
+      <p class="muted" data-i18n="authSub">Unlimited encrypted cloud drive backed by your private Telegram channel.</p>
       <div class="auth-grid">
         <div class="qr-box">
           <img id="qrImg" alt="QR Code" />
-          <button id="btnQr" class="btn primary">Generate QR Code</button>
+          <button id="btnQr" class="btn primary" data-i18n="genQr">Generate QR Code</button>
           <input id="qr2faInput" type="password" placeholder="2FA Password" class="hidden" />
-          <button id="btnQr2fa" class="btn primary hidden">Submit 2FA</button>
+          <button id="btnQr2fa" class="btn primary hidden" data-i18n="submit2fa">Submit 2FA</button>
         </div>
         <div class="phone-box">
           <input id="phoneInput" type="text" placeholder="+7 999 123 45 67" />
-          <button id="btnSendCode" class="btn">Send Code</button>
+          <button id="btnSendCode" class="btn" data-i18n="sendCode">Send Code</button>
           <input id="codeInput" type="text" placeholder="Login code" class="hidden" />
           <input id="passInput" type="password" placeholder="2FA Password (if enabled)" class="hidden" />
-          <button id="btnVerifyCode" class="btn primary hidden">Sign In</button>
+          <button id="btnVerifyCode" class="btn primary hidden" data-i18n="signIn">Sign In</button>
         </div>
       </div>
       <div id="authErr" class="err"></div>
@@ -39,45 +42,45 @@
   <div id="appView" class="hidden">
     <aside class="sidebar">
       <div class="nav">
-        <button class="nav-item active" data-dir="/">All Files</button>
-        <button class="nav-item" data-dir="/.Trash">Trash</button>
+        <button class="nav-item active" data-dir="/" data-i18n="allFiles">All Files</button>
+        <button class="nav-item" data-dir="/.Trash" data-i18n="trash">Trash</button>
       </div>
 
       <div class="card">
-        <div class="card-title">Finder Mount</div>
+        <div class="card-title" data-i18n="finderMount">Finder Mount</div>
         <div id="mountStatus" class="muted small">Not mounted</div>
         <div class="row gap">
           <button id="btnMount" class="btn primary small">Mount</button>
-          <button id="btnFinder" class="btn small hidden">Open</button>
+          <button id="btnFinder" class="btn small hidden" data-i18n="open">Open</button>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-title">E2EE & Format</div>
+        <div class="card-title" data-i18n="e2eeTitle">E2EE & Format</div>
         <div id="encStatus" class="muted small">Disabled</div>
         <input id="encInput" type="password" placeholder="Set / change password" />
-        <button id="btnSetEnc" class="btn small">Apply Key</button>
+        <button id="btnSetEnc" class="btn small" data-i18n="applyKey">Apply Key</button>
         <label class="row gap small muted" style="cursor:pointer;margin-top:4px">
           <input id="chkNative" type="checkbox" />
-          <span>Readable in Telegram (&lt;2GB, no E2EE)</span>
+          <span data-i18n="nativeTg">Readable in Telegram (&lt;2GB, no E2EE)</span>
         </label>
       </div>
 
       <div class="card">
-        <div class="card-title">Storage & Cache</div>
+        <div class="card-title" data-i18n="storageCache">Storage & Cache</div>
         <div id="statsText" class="muted small">0 files · 0 B</div>
-        <button id="btnClearCache" class="btn small">Clear Cache</button>
+        <button id="btnClearCache" class="btn small" data-i18n="clearCache">Clear Cache</button>
       </div>
 
-      <button id="btnLogout" class="btn danger small" style="margin-top:auto">Sign Out</button>
+      <button id="btnLogout" class="btn danger small" style="margin-top:auto" data-i18n="signOut">Sign Out</button>
     </aside>
 
     <main class="main" id="dropZone">
       <header class="toolbar">
         <div id="breadcrumbs" class="breadcrumbs">/</div>
         <input id="searchInput" type="search" placeholder="Instant search..." />
-        <button id="btnNewFolder" class="btn small">+ Folder</button>
-        <button id="btnUpload" class="btn primary small">Upload</button>
+        <button id="btnNewFolder" class="btn small" data-i18n="newFolder">+ Folder</button>
+        <button id="btnUpload" class="btn primary small" data-i18n="upload">Upload</button>
       </header>
 
       <div id="transfers" class="transfers hidden"></div>
