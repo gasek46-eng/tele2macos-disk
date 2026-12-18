@@ -1,6 +1,12 @@
 # TeleDrive for macOS
 
+[![Release](https://img.shields.io/github/v/release/gasek46-eng/tele2macos-disk?style=flat-square)](https://github.com/gasek46-eng/tele2macos-disk/releases/latest)
+[![Platform](https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Intel-blue?style=flat-square)](#)
+[![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)](#)
+
 Encrypted Telegram-backed virtual cloud drive for macOS with seekable media streaming, SHA-256 deduplication, and native Finder mounting without `macFUSE`.
+
+👉 **[Download latest `.dmg` (Apple Silicon & Intel)](https://github.com/gasek46-eng/tele2macos-disk/releases/latest)**
 
 [Полная инструкция на русском ниже](#инструкция-для-пользователя-ru)
 
@@ -31,7 +37,8 @@ npm run build:mac
 ## 1. Установка
 
 ### Вариант А — из готового `.dmg` (самый простой)
-1. Откройте файл `TeleDrive-1.0.0-arm64.dmg` и перетащите **TeleDrive** в папку **Программы (Applications)**.
+1. Скачайте последний `.dmg` со страницы **[Releases](https://github.com/gasek46-eng/tele2macos-disk/releases/latest)** (`arm64` для Apple Silicon M1–M4 или `x64` для Intel).
+2. Откройте файл и перетащите **TeleDrive** в папку **Программы (Applications)**.
 2. **Первый запуск (важно!):** приложение не подписано платным сертификатом Apple, поэтому macOS может показать предупреждение *«Не удаётся проверить разработчика»* или *«Файл повреждён»*.
    - Откройте **Терминал** и выполните:
      ```bash

@@ -9,7 +9,9 @@
   "scripts": {
     "start": "electron .",
     "test": "node test/core.test.js",
-    "build:mac": "electron-builder --mac dmg --arm64"
+    "build:mac": "electron-builder --mac dmg --arm64",
+    "build:mac:x64": "electron-builder --mac dmg --x64",
+    "build:mac:all": "electron-builder --mac dmg --arm64 --x64"
   },
   "build": {
     "appId": "com.teledrive.mac",
