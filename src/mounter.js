@@ -34,8 +34,8 @@ class MacMounter {
 
   async mount({ port, token, cacheSizeGB = 5 }) {
     if (!fs.existsSync(this.rclonePath)) throw new Error('rclone binary not found in vendor/rclone');
-    await this.unmount();
-    fs.mkdirSync(this.mountPoint, { recursive: true });
+    if (await this._isMounted()) await this.unmount();
+    try { fs.mkdirSync(this.mountPoint, { recursive: true }); } catch {}
 
     const args = [
       'nfsmount',
@@ -68,6 +68,7 @@ class MacMounter {
     proc.stderr.on('data', onOut);
 
     let exited = false;
+    proc.on('error', (e) => { exited = true; lastErr = e.message; });
     proc.on('exit', (code) => {
       exited = true;
       if (this.proc === proc) {
@@ -97,9 +98,7 @@ class MacMounter {
     }
     this.mounted = false;
     await new Promise((resolve) => {
-      execFile('diskutil', ['unmount', 'force', this.mountPoint], () => {
-        execFile('umount', ['-f', this.mountPoint], () => resolve());
-      });
+      execFile('umount', ['-f', this.mountPoint], { timeout: 3000 }, () => resolve());
     });
   }
 }
