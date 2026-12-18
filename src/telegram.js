@@ -216,6 +216,46 @@ class TgStorage {
     if (!latest) return null;
     return this.client.downloadMedia(latest, {});
   }
+
+  async scanIncomingMedia(knownMsgIds, limit = 100) {
+    await this.ensureChannel();
+    if (this.channel.megagroup && !this.topics.size) await this.listTopics();
+    const idToTopic = new Map();
+    for (const [title, id] of this.topics.entries()) idToTopic.set(id, title);
+
+    const msgs = await this.client.getMessages(this.channel, { limit });
+    const found = [];
+    for (const m of msgs) {
+      if (!m || !m.media || knownMsgIds.has(m.id)) continue;
+      if (m.message && m.message.includes('#TELED_INDEX')) continue;
+
+      let name = '';
+      let size = 0;
+      let mime = 'application/octet-stream';
+      if (m.document) {
+        size = Number(m.document.size || 0);
+        mime = m.document.mimeType || mime;
+        const attr = (m.document.attributes || []).find((a) => a.fileName);
+        if (attr && attr.fileName) name = attr.fileName;
+      } else if (m.photo) {
+        name = `photo_${m.id}.jpg`;
+        mime = 'image/jpeg';
+        const sizes = m.photo.sizes || [];
+        const last = sizes[sizes.length - 1];
+        if (last && last.size) size = Number(last.size);
+      }
+      if (!name) name = `tg_${m.id}`;
+      if (/^td_[0-9a-f]+_\d+\.bin$/i.test(name)) continue;
+
+      let topicTitle = '';
+      if (this.channel.megagroup && m.replyTo && m.replyTo.forumTopic) {
+        const tid = m.replyTo.replyToTopId || m.replyTo.replyToMsgId;
+        if (tid && tid !== 1 && idToTopic.has(tid)) topicTitle = idToTopic.get(tid);
+      }
+      found.push({ msgId: m.id, name, size, mime, topicTitle, date: (m.date || 0) * 1000 });
+    }
+    return found;
+  }
 }
 
 module.exports = { TgStorage };

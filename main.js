@@ -138,6 +138,7 @@ function finishAuth(session) {
   updateTray();
   engine.tg.ensureChannel()
     .then(() => engine.pullRemoteIndex())
+    .then(() => engine.syncFromTelegram())
     .then(() => { send('state', fullState()); updateTray(); })
     .catch((e) => log('Post-auth sync:', e.message));
 }
@@ -232,6 +233,7 @@ ipcMain.handle('cloudTransfer', async (_, opts) => {
 });
 ipcMain.handle('cloudCancel', () => clouds.cancel());
 ipcMain.handle('listTopics', () => engine.tg.listTopics());
+ipcMain.handle('syncTelegram', () => engine.syncFromTelegram());
 ipcMain.handle('createTopic', async (_, title) => {
   const t = await engine.tg.createTopic(title);
   engine.index.mkdir('/' + t.title);

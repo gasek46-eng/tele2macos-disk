@@ -71,11 +71,40 @@ class TeleEngine extends EventEmitter {
     if (ok) {
       this.status = 'connected';
       await this.pullRemoteIndex().catch(() => {});
+      this.syncFromTelegram().catch(() => {});
     } else {
       this.status = 'auth_required';
     }
     this.emitState();
     return ok;
+  }
+
+  async syncFromTelegram() {
+    if (this.status !== 'connected') return 0;
+    const known = new Set();
+    for (const e of Object.values(this.index.data.entries)) {
+      for (const c of e.chunks || []) known.add(c.msgId);
+    }
+    const items = await this.tg.scanIncomingMedia(known, 100);
+    let added = 0;
+    for (const it of items) {
+      const dir = it.topicTitle ? `/${it.topicTitle}` : '';
+      let vPath = `${dir}/${it.name}`;
+      if (this.index.get(vPath)) vPath = `${dir}/${it.msgId}_${it.name}`;
+      this.index.putFile(vPath, {
+        size: it.size,
+        chunks: [{ msgId: it.msgId, size: it.size, encSize: it.size }],
+        mime: it.mime,
+        mtime: it.date || Date.now(),
+        native: true,
+      });
+      added++;
+    }
+    if (added > 0) {
+      this.scheduleIndexBackup();
+      this.emitState();
+    }
+    return added;
   }
 
   async pullRemoteIndex() {

@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('td', {
   cloudTransfer: (opts) => ipcRenderer.invoke('cloudTransfer', opts),
   cloudCancel: () => ipcRenderer.invoke('cloudCancel'),
   listTopics: () => ipcRenderer.invoke('listTopics'),
+  syncTelegram: () => ipcRenderer.invoke('syncTelegram'),
   createTopic: (title) => ipcRenderer.invoke('createTopic', title),
   onState: (cb) => ipcRenderer.on('state', (_, s) => cb(s)),
   onQr: (cb) => ipcRenderer.on('qr', (_, dataUrl) => cb(dataUrl)),

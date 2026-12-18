@@ -302,6 +302,16 @@ $('btnNewTopic').onclick = async () => {
   refreshTopics();
 };
 $('searchInput').oninput = () => refreshDir();
+$('btnSyncTg').onclick = async () => {
+  $('btnSyncTg').disabled = true;
+  try {
+    const n = await window.td.syncTelegram();
+    refreshDir();
+    refreshTopics();
+    if (n > 0) alert(lang === 'ru' ? `Добавлено файлов из Telegram: ${n}` : `Synced ${n} file(s) from Telegram`);
+  } catch (e) { alert(e.message); }
+  finally { $('btnSyncTg').disabled = false; }
+};
 $('btnNewFolder').onclick = async () => {
   const name = prompt('Folder name:');
   if (!name) return;
