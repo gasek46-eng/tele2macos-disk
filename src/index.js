@@ -151,19 +151,34 @@ class FileIndex {
 
   purge(p) {
     const n = normPath(p);
-    if (n === '/' || n === '/.Trash') return false;
+    if (n === '/' || n === '/.Trash') return [];
     const entry = this.data.entries[n];
-    if (!entry) return false;
+    if (!entry) return [];
+    const removed = [];
     if (entry.type === 'file') {
+      removed.push(entry);
       delete this.data.entries[n];
     } else {
       const prefix = n + '/';
       for (const k of Object.keys(this.data.entries)) {
-        if (k === n || k.startsWith(prefix)) delete this.data.entries[k];
+        if (k === n || k.startsWith(prefix)) {
+          if (this.data.entries[k].type === 'file') removed.push(this.data.entries[k]);
+          delete this.data.entries[k];
+        }
+      }
+    }
+    const usedHashes = new Set(Object.values(this.data.entries).map((e) => e.sha256).filter(Boolean));
+    const orphanMsgIds = [];
+    for (const r of removed) {
+      if (r.sha256 && !usedHashes.has(r.sha256)) {
+        delete this.data.hashes[r.sha256];
+        for (const c of r.chunks || []) orphanMsgIds.push(c.msgId);
+      } else if (!r.sha256) {
+        for (const c of r.chunks || []) orphanMsgIds.push(c.msgId);
       }
     }
     this.save();
-    return true;
+    return orphanMsgIds;
   }
 
   search(query) {

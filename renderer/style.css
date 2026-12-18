@@ -26,7 +26,8 @@ body { margin: 0; color: var(--text); background: var(--bg); height: 100vh; disp
 .nav-item { text-align: left; background: transparent; border: 0; color: var(--muted); padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 13px; }
 .nav-item.active, .nav-item:hover { background: rgba(255,255,255,0.08); color: var(--text); }
 .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
-.card-title { font-size: 12px; font-weight: 600; }
+.card-title { font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; }
+.tip { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: rgba(255,255,255,0.1); color: var(--muted); font-size: 10px; cursor: help; }
 
 .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .main.dragover { outline: 2px dashed var(--accent); outline-offset: -6px; }

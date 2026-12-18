@@ -15,8 +15,11 @@ const I18N = {
     storageCache: 'Storage & Cache', clearCache: 'Clear Cache', signOut: 'Sign Out',
     newFolder: '+ Folder', upload: 'Upload', searchPh: 'Instant search...', encPh: 'Set / change password',
     emptyDir: 'Empty folder — drop files here to upload', save: 'Save', restore: 'Restore', del: 'Delete', toTrash: 'Trash',
-    mount: 'Mount', unmount: 'Unmount', mountedAt: 'Mounted at', notMounted: 'Not mounted',
+    mount: 'Mount', unmount: 'Unmount', mountedAt: 'Mounted at', notMounted: 'Not mounted', autoLaunch: 'Launch at Login',
     encOn: 'Enabled (AES-256-GCM)', encOff: 'Disabled', signInReq: 'Sign in required', connected: 'Connected',
+    tipMount: 'Mounts your Telegram drive as ~/TeleDrive in Finder via macOS built-in NFS (no macFUSE needed).',
+    tipE2ee: 'Encrypts chunks locally with AES-256-GCM. Leave password empty to disable. Readable mode uploads <2GB files unencrypted with original names.',
+    tipCache: 'Local LRU disk cache speeds up streaming and repeat reads. Clearing cache does not delete files from Telegram.',
   },
   ru: {
     authTitle: 'Вход в Telegram', authSub: 'Безлимитное зашифрованное облако на базе вашего приватного канала Telegram.',
@@ -26,8 +29,11 @@ const I18N = {
     storageCache: 'Хранилище и кэш', clearCache: 'Очистить кэш', signOut: 'Выйти',
     newFolder: '+ Папка', upload: 'Загрузить', searchPh: 'Мгновенный поиск...', encPh: 'Задать / сменить пароль',
     emptyDir: 'Папка пуста — перетащите файлы сюда для загрузки', save: 'Скачать', restore: 'Восстановить', del: 'Удалить', toTrash: 'В корзину',
-    mount: 'Подключить', unmount: 'Отключить', mountedAt: 'Подключено:', notMounted: 'Не подключено',
+    mount: 'Подключить', unmount: 'Отключить', mountedAt: 'Подключено:', notMounted: 'Не подключено', autoLaunch: 'Автозапуск при входе',
     encOn: 'Включено (AES-256-GCM)', encOff: 'Отключено', signInReq: 'Требуется вход', connected: 'Подключено',
+    tipMount: 'Подключает диск в ~/TeleDrive через встроенный NFS macOS (без macFUSE).',
+    tipE2ee: 'Шифрует файлы локально (AES-256-GCM). Оставьте пустым, чтобы отключить. Режим «Читаемо в Telegram» грузит файлы <2 ГБ без шифрования с оригинальными именами.',
+    tipCache: 'Локальный кэш ускоряет стриминг и повторное открытие. Очистка кэша не удаляет файлы из Telegram.',
   },
 };
 const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
@@ -36,6 +42,7 @@ function applyLang() {
   localStorage.setItem('td_lang', lang);
   $('btnLang').textContent = lang === 'ru' ? 'EN' : 'RU';
   document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-tip]').forEach((el) => { el.title = t(el.dataset.tip); });
   $('searchInput').placeholder = t('searchPh');
   $('encInput').placeholder = t('encPh');
   if (state && state.status) applyState(state);
@@ -139,6 +146,7 @@ function applyState(s) {
 
   $('encStatus').textContent = s.encrypt ? t('encOn') : t('encOff');
   $('chkNative').checked = !!s.nativeFiles && !s.encrypt;
+  $('chkAutoLaunch').checked = !!s.autoLaunch;
   if (s.stats) {
     $('statsText').textContent = `${s.stats.files} files · ${fmtBytes(s.stats.totalBytes)} · Cache ${fmtBytes(s.cacheBytes)}`;
   }
@@ -226,6 +234,7 @@ $('chkNative').onchange = () => {
   }
   window.td.setNativeFiles($('chkNative').checked);
 };
+$('chkAutoLaunch').onchange = () => window.td.setAutoLaunch($('chkAutoLaunch').checked);
 $('btnClearCache').onclick = () => window.td.clearCache();
 $('btnLogout').onclick = () => window.td.logout();
 $('btnClosePreview').onclick = () => { $('previewBody').innerHTML = ''; $('previewModal').classList.add('hidden'); };

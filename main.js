@@ -28,12 +28,20 @@ function fullState() {
     mounted: !!(mounter && mounter.mounted),
     mountPoint: mounter ? mounter.mountPoint : '',
     serverPort: server ? server.port : 0,
+    autoLaunch: app.getLoginItemSettings().openAtLogin,
   };
 }
 
 function updateTray() {
   if (!tray) return;
   const st = fullState();
+  const active = (st.transfers || []).filter((t) => t.status === 'uploading');
+  if (active.length) {
+    const bps = active.reduce((s, t) => s + (t.speedBps || 0), 0);
+    tray.setTitle(` ↑ ${(bps / 1048576).toFixed(1)} MB/s`);
+  } else {
+    tray.setTitle('');
+  }
   const menu = Menu.buildFromTemplate([
     { label: st.user ? `TeleDrive (${st.user.name})` : 'TeleDrive', enabled: false },
     { type: 'separator' },
@@ -193,7 +201,12 @@ ipcMain.handle('downloadFile', async (_, vPath) => {
   fs.writeFileSync(res.filePath, buf);
   return true;
 });
-ipcMain.handle('trash', (_, p) => { engine.index.trash(p); engine.scheduleIndexBackup(); send('state', fullState()); });
+ipcMain.handle('trash', (_, p) => {
+  const res = engine.index.trash(p);
+  if (Array.isArray(res) && res.length) engine.tg.deleteChunks(res).catch(() => {});
+  engine.scheduleIndexBackup();
+  send('state', fullState());
+});
 ipcMain.handle('restore', (_, p) => { engine.index.restore(p); engine.scheduleIndexBackup(); send('state', fullState()); });
 ipcMain.handle('rename', (_, { from, to }) => { engine.index.move(from, to); engine.scheduleIndexBackup(); send('state', fullState()); });
 ipcMain.handle('streamUrl', (_, p) => `http://127.0.0.1:${server.port}/stream?path=${encodeURIComponent(p)}&token=${server.token}`);
@@ -202,4 +215,5 @@ ipcMain.handle('unmount', () => doUnmount());
 ipcMain.handle('openFinder', () => { if (mounter && mounter.mounted) shell.openPath(mounter.mountPoint); });
 ipcMain.handle('setEncryption', (_, pw) => { engine.setEncryptionPassword(pw); send('state', fullState()); });
 ipcMain.handle('setNativeFiles', (_, v) => { engine.setNativeFiles(v); send('state', fullState()); });
+ipcMain.handle('setAutoLaunch', (_, v) => { app.setLoginItemSettings({ openAtLogin: !!v }); send('state', fullState()); });
 ipcMain.handle('clearCache', () => { engine.cache.clear(); send('state', fullState()); });

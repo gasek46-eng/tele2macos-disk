@@ -133,8 +133,9 @@ class TeleEngine extends EventEmitter {
     }
 
     const id = 'up_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-    const tr = { id, name: path.basename(vPath), type: 'upload', progress: 0, bytes: 0, total: buf.length, status: 'uploading' };
+    const tr = { id, name: path.basename(vPath), type: 'upload', progress: 0, bytes: 0, total: buf.length, speedBps: 0, status: 'uploading' };
     this.transfers.set(id, tr);
+    const t0 = Date.now();
     this.emitState();
 
     try {
@@ -150,6 +151,8 @@ class TeleEngine extends EventEmitter {
         const msgId = await this.tg.uploadChunk(enc, chunkName, (p) => {
           tr.progress = Math.min(0.99, (i + p) / totalChunks);
           tr.bytes = Math.round(tr.progress * buf.length);
+          const dt = Math.max(0.2, (Date.now() - t0) / 1000);
+          tr.speedBps = Math.round(tr.bytes / dt);
           this.emitState();
         });
         this.cache.put(msgId, slice);

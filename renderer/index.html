@@ -47,16 +47,20 @@
       </div>
 
       <div class="card">
-        <div class="card-title" data-i18n="finderMount">Finder Mount</div>
+        <div class="card-title"><span data-i18n="finderMount">Finder Mount</span><span class="tip" data-tip="tipMount">?</span></div>
         <div id="mountStatus" class="muted small">Not mounted</div>
         <div class="row gap">
           <button id="btnMount" class="btn primary small">Mount</button>
           <button id="btnFinder" class="btn small hidden" data-i18n="open">Open</button>
         </div>
+        <label class="row gap small muted" style="cursor:pointer;margin-top:2px">
+          <input id="chkAutoLaunch" type="checkbox" />
+          <span data-i18n="autoLaunch">Launch at Login</span>
+        </label>
       </div>
 
       <div class="card">
-        <div class="card-title" data-i18n="e2eeTitle">E2EE & Format</div>
+        <div class="card-title"><span data-i18n="e2eeTitle">E2EE & Format</span><span class="tip" data-tip="tipE2ee">?</span></div>
         <div id="encStatus" class="muted small">Disabled</div>
         <input id="encInput" type="password" placeholder="Set / change password" />
         <button id="btnSetEnc" class="btn small" data-i18n="applyKey">Apply Key</button>
@@ -67,7 +71,7 @@
       </div>
 
       <div class="card">
-        <div class="card-title" data-i18n="storageCache">Storage & Cache</div>
+        <div class="card-title"><span data-i18n="storageCache">Storage & Cache</span><span class="tip" data-tip="tipCache">?</span></div>
         <div id="statsText" class="muted small">0 files · 0 B</div>
         <button id="btnClearCache" class="btn small" data-i18n="clearCache">Clear Cache</button>
       </div>
