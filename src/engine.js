@@ -59,6 +59,11 @@ class TeleEngine extends EventEmitter {
     this.saveConfig({ encrypt: true, encPassword: password });
   }
 
+  setNativeFiles(enabled) {
+    this.saveConfig({ nativeFiles: !!enabled });
+    this.emitState();
+  }
+
   async init() {
     const ok = await this.tg.isAuthorized();
     if (ok) {
@@ -106,6 +111,7 @@ class TeleEngine extends EventEmitter {
       status: this.status,
       user: this.tg.user ? { id: String(this.tg.user.id), name: this.tg.user.firstName || this.tg.user.username || 'User' } : null,
       encrypt: !!this.encKey,
+      nativeFiles: !!this.config.nativeFiles,
       stats: this.index.stats(),
       cacheBytes: this.cache.usageBytes(),
       cacheMaxGB: this.config.cacheSizeGB || 5,
@@ -131,14 +137,16 @@ class TeleEngine extends EventEmitter {
     this.emitState();
 
     try {
+      const useNative = !!(this.config.nativeFiles && !this.encKey && buf.length <= 1900 * 1024 * 1024);
+      const chunkSz = useNative ? Math.max(1, buf.length) : CHUNK_SIZE;
       const chunks = [];
-      const totalChunks = Math.max(1, Math.ceil(buf.length / CHUNK_SIZE));
+      const totalChunks = Math.max(1, Math.ceil(buf.length / chunkSz));
       for (let i = 0; i < totalChunks; i++) {
-        const start = i * CHUNK_SIZE;
-        const end = Math.min(buf.length, start + CHUNK_SIZE);
+        const start = i * chunkSz;
+        const end = Math.min(buf.length, start + chunkSz);
         const slice = buf.subarray(start, end);
         const enc = this.encKey ? encryptBuffer(slice, this.encKey) : slice;
-        const chunkName = `td_${hash.slice(0, 12)}_${i}.bin`;
+        const chunkName = useNative ? path.basename(vPath) : `td_${hash.slice(0, 12)}_${i}.bin`;
         const msgId = await this.tg.uploadChunk(enc, chunkName, (p) => {
           tr.progress = Math.min(0.99, (i + p) / totalChunks);
           tr.bytes = Math.round(tr.progress * buf.length);

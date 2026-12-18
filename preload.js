@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('td', {
   unmount: () => ipcRenderer.invoke('unmount'),
   openFinder: () => ipcRenderer.invoke('openFinder'),
   setEncryption: (pw) => ipcRenderer.invoke('setEncryption', pw),
+  setNativeFiles: (v) => ipcRenderer.invoke('setNativeFiles', v),
   clearCache: () => ipcRenderer.invoke('clearCache'),
   onState: (cb) => ipcRenderer.on('state', (_, s) => cb(s)),
   onQr: (cb) => ipcRenderer.on('qr', (_, dataUrl) => cb(dataUrl)),

@@ -201,4 +201,5 @@ ipcMain.handle('mount', () => doMount());
 ipcMain.handle('unmount', () => doUnmount());
 ipcMain.handle('openFinder', () => { if (mounter && mounter.mounted) shell.openPath(mounter.mountPoint); });
 ipcMain.handle('setEncryption', (_, pw) => { engine.setEncryptionPassword(pw); send('state', fullState()); });
+ipcMain.handle('setNativeFiles', (_, v) => { engine.setNativeFiles(v); send('state', fullState()); });
 ipcMain.handle('clearCache', () => { engine.cache.clear(); send('state', fullState()); });

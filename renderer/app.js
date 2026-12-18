@@ -102,6 +102,8 @@ function applyState(s) {
   $('btnFinder').classList.toggle('hidden', !s.mounted);
 
   $('encStatus').textContent = s.encrypt ? 'Enabled (AES-256-GCM)' : 'Disabled';
+  $('chkNative').checked = !!s.nativeFiles;
+  $('chkNative').disabled = !!s.encrypt;
   if (s.stats) {
     $('statsText').textContent = `${s.stats.files} files · ${fmtBytes(s.stats.totalBytes)} · Cache ${fmtBytes(s.cacheBytes)}`;
   }
@@ -179,6 +181,7 @@ $('btnUpload').onclick = () => window.td.pickAndUpload(curDir).then(() => refres
 $('btnMount').onclick = () => (state.mounted ? window.td.unmount() : window.td.mount()).catch((e) => alert(e.message));
 $('btnFinder').onclick = () => window.td.openFinder();
 $('btnSetEnc').onclick = () => window.td.setEncryption($('encInput').value);
+$('chkNative').onchange = () => window.td.setNativeFiles($('chkNative').checked);
 $('btnClearCache').onclick = () => window.td.clearCache();
 $('btnLogout').onclick = () => window.td.logout();
 $('btnClosePreview').onclick = () => { $('previewBody').innerHTML = ''; $('previewModal').classList.add('hidden'); };
