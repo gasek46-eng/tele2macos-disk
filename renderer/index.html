@@ -9,6 +9,7 @@
   <div id="titlebar">
     <span class="brand">TeleDrive</span>
     <div class="row gap" style="-webkit-app-region:no-drag">
+      <button id="btnUpdate" class="btn primary small hidden">Update</button>
       <button id="btnLang" class="btn small">EN</button>
       <span id="statusBadge" class="badge">Connecting...</span>
     </div>
@@ -73,7 +74,10 @@
       <div class="card">
         <div class="card-title"><span data-i18n="storageCache">Storage & Cache</span><span class="tip" data-tip="tipCache">?</span></div>
         <div id="statsText" class="muted small">0 files · 0 B</div>
-        <button id="btnClearCache" class="btn small" data-i18n="clearCache">Clear Cache</button>
+        <div class="row gap">
+          <button id="btnClearCache" class="btn small" data-i18n="clearCache">Clear Cache</button>
+          <button id="btnCheckUpdate" class="btn small" data-i18n="checkUpdate">Updates</button>
+        </div>
       </div>
 
       <button id="btnLogout" class="btn danger small" style="margin-top:auto" data-i18n="signOut">Sign Out</button>

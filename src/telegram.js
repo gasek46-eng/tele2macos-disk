@@ -135,7 +135,7 @@ class TgStorage {
     await this.client.deleteMessages(this.channel, msgIds, { revoke: true }).catch(() => {});
   }
 
-  async saveIndexSnapshot(buf) {
+  async saveIndexSnapshot(buf, prevMsgId) {
     await this.ensureChannel();
     const file = new CustomFile('teledrive.index.enc', buf.length, '', buf);
     const msg = await this.client.sendFile(this.channel, {
@@ -144,6 +144,9 @@ class TgStorage {
       forceDocument: true,
     });
     await this.client.pinMessage(this.channel, msg.id, { notify: false }).catch(() => {});
+    if (prevMsgId && prevMsgId !== msg.id) {
+      await this.deleteChunks([prevMsgId]);
+    }
     return msg.id;
   }
 

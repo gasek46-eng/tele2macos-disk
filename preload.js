@@ -25,8 +25,11 @@ contextBridge.exposeInMainWorld('td', {
   setNativeFiles: (v) => ipcRenderer.invoke('setNativeFiles', v),
   setAutoLaunch: (v) => ipcRenderer.invoke('setAutoLaunch', v),
   clearCache: () => ipcRenderer.invoke('clearCache'),
+  checkUpdate: () => ipcRenderer.invoke('checkUpdate'),
+  openExternal: (url) => ipcRenderer.invoke('openExternal', url),
   onState: (cb) => ipcRenderer.on('state', (_, s) => cb(s)),
   onQr: (cb) => ipcRenderer.on('qr', (_, dataUrl) => cb(dataUrl)),
   onNeed2fa: (cb) => ipcRenderer.on('need2fa', (_, hint) => cb(hint)),
+  onUpdate: (cb) => ipcRenderer.on('updateAvailable', (_, u) => cb(u)),
   onLog: (cb) => ipcRenderer.on('log', (_, msg) => cb(msg)),
 });

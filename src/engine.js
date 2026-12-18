@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const EventEmitter = require('events');
 const { TgStorage } = require('./telegram');
 const { FileIndex, normPath } = require('./index');
@@ -94,7 +95,11 @@ class TeleEngine extends EventEmitter {
     if (this.status !== 'connected') return;
     const raw = Buffer.from(JSON.stringify(this.index.data), 'utf8');
     const payload = this.encKey ? encryptBuffer(raw, this.encKey) : raw;
-    await this.tg.saveIndexSnapshot(payload).catch((e) => this.log('Index backup error:', e.message));
+    const newId = await this.tg.saveIndexSnapshot(payload, this.config.lastIndexMsgId).catch((e) => {
+      this.log('Index backup error:', e.message);
+      return null;
+    });
+    if (newId) this.saveConfig({ lastIndexMsgId: newId });
   }
 
   scheduleIndexBackup() {
@@ -170,6 +175,74 @@ class TeleEngine extends EventEmitter {
       tr.error = e.message;
       this.emitState();
       throw e;
+    }
+  }
+
+  async uploadFilePath(virtualPath, localPath, mime) {
+    const vPath = normPath(virtualPath);
+    const st = fs.statSync(localPath);
+    const totalSize = st.size;
+
+    const hash = await new Promise((resolve, reject) => {
+      const h = crypto.createHash('sha256');
+      const rs = fs.createReadStream(localPath, { highWaterMark: 4 * 1024 * 1024 });
+      rs.on('data', (c) => h.update(c));
+      rs.on('end', () => resolve(h.digest('hex')));
+      rs.on('error', reject);
+    });
+
+    const existing = this.index.data.hashes[hash];
+    const useNative = !!(this.config.nativeFiles && !this.encKey && totalSize <= 1900 * 1024 * 1024);
+    if (existing && existing.chunks && existing.chunks.length && Boolean(existing.native) === useNative) {
+      this.log('Dedup hit for', vPath);
+      this.index.putFile(vPath, { size: totalSize, sha256: hash, chunks: existing.chunks, mime, native: useNative });
+      this.scheduleIndexBackup();
+      this.emitState();
+      return;
+    }
+
+    const id = 'up_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const tr = { id, name: path.basename(vPath), type: 'upload', progress: 0, bytes: 0, total: totalSize, speedBps: 0, status: 'uploading' };
+    this.transfers.set(id, tr);
+    const t0 = Date.now();
+    this.emitState();
+
+    const fh = await fs.promises.open(localPath, 'r');
+    try {
+      const chunkSz = useNative ? Math.max(1, totalSize) : CHUNK_SIZE;
+      const chunks = [];
+      const totalChunks = Math.max(1, Math.ceil(totalSize / chunkSz));
+      for (let i = 0; i < totalChunks; i++) {
+        const start = i * chunkSz;
+        const len = Math.min(chunkSz, totalSize - start);
+        const slice = Buffer.allocUnsafe(len);
+        if (len > 0) await fh.read(slice, 0, len, start);
+        const enc = this.encKey ? encryptBuffer(slice, this.encKey) : slice;
+        const chunkName = useNative ? path.basename(vPath) : `td_${hash.slice(0, 12)}_${i}.bin`;
+        const msgId = await this.tg.uploadChunk(enc, chunkName, (p) => {
+          tr.progress = Math.min(0.99, (i + p) / totalChunks);
+          tr.bytes = Math.round(tr.progress * totalSize);
+          const dt = Math.max(0.2, (Date.now() - t0) / 1000);
+          tr.speedBps = Math.round(tr.bytes / dt);
+          this.emitState();
+        });
+        this.cache.put(msgId, slice);
+        chunks.push({ msgId, size: slice.length, encSize: enc.length });
+      }
+      this.index.putFile(vPath, { size: totalSize, sha256: hash, chunks, mime, native: useNative });
+      tr.progress = 1;
+      tr.bytes = totalSize;
+      tr.status = 'done';
+      this.scheduleIndexBackup();
+      this.emitState();
+      setTimeout(() => { this.transfers.delete(id); this.emitState(); }, 3000);
+    } catch (e) {
+      tr.status = 'error';
+      tr.error = e.message;
+      this.emitState();
+      throw e;
+    } finally {
+      await fh.close().catch(() => {});
     }
   }
 

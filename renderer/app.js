@@ -12,9 +12,9 @@ const I18N = {
     genQr: 'Generate QR Code', submit2fa: 'Submit 2FA', sendCode: 'Send Code', signIn: 'Sign In',
     allFiles: 'All Files', trash: 'Trash', finderMount: 'Finder Mount', open: 'Open',
     e2eeTitle: 'E2EE & Format', applyKey: 'Apply Key', nativeTg: 'Readable in Telegram (<2GB, no E2EE)',
-    storageCache: 'Storage & Cache', clearCache: 'Clear Cache', signOut: 'Sign Out',
+    storageCache: 'Storage & Cache', clearCache: 'Clear Cache', checkUpdate: 'Updates', signOut: 'Sign Out',
     newFolder: '+ Folder', upload: 'Upload', searchPh: 'Instant search...', encPh: 'Set / change password',
-    emptyDir: 'Empty folder — drop files here to upload', save: 'Save', restore: 'Restore', del: 'Delete', toTrash: 'Trash',
+    emptyDir: 'Empty folder — drop files here to upload', save: 'Save', rename: 'Rename', restore: 'Restore', del: 'Delete', toTrash: 'Trash',
     mount: 'Mount', unmount: 'Unmount', mountedAt: 'Mounted at', notMounted: 'Not mounted', autoLaunch: 'Launch at Login',
     encOn: 'Enabled (AES-256-GCM)', encOff: 'Disabled', signInReq: 'Sign in required', connected: 'Connected',
     tipMount: 'Mounts your Telegram drive as ~/TeleDrive in Finder via macOS built-in NFS (no macFUSE needed).',
@@ -26,9 +26,9 @@ const I18N = {
     genQr: 'Создать QR-код', submit2fa: 'Подтвердить 2FA', sendCode: 'Отправить код', signIn: 'Войти',
     allFiles: 'Все файлы', trash: 'Корзина', finderMount: 'Диск в Finder', open: 'Открыть',
     e2eeTitle: 'Шифрование и формат', applyKey: 'Применить ключ', nativeTg: 'Читаемо в Telegram (<2 ГБ, без E2EE)',
-    storageCache: 'Хранилище и кэш', clearCache: 'Очистить кэш', signOut: 'Выйти',
+    storageCache: 'Хранилище и кэш', clearCache: 'Очистить кэш', checkUpdate: 'Обновления', signOut: 'Выйти',
     newFolder: '+ Папка', upload: 'Загрузить', searchPh: 'Мгновенный поиск...', encPh: 'Задать / сменить пароль',
-    emptyDir: 'Папка пуста — перетащите файлы сюда для загрузки', save: 'Скачать', restore: 'Восстановить', del: 'Удалить', toTrash: 'В корзину',
+    emptyDir: 'Папка пуста — перетащите файлы сюда для загрузки', save: 'Скачать', rename: 'Имя', restore: 'Восстановить', del: 'Удалить', toTrash: 'В корзину',
     mount: 'Подключить', unmount: 'Отключить', mountedAt: 'Подключено:', notMounted: 'Не подключено', autoLaunch: 'Автозапуск при входе',
     encOn: 'Включено (AES-256-GCM)', encOff: 'Отключено', signInReq: 'Требуется вход', connected: 'Подключено',
     tipMount: 'Подключает диск в ~/TeleDrive через встроенный NFS macOS (без macFUSE).',
@@ -100,6 +100,18 @@ async function refreshDir() {
       dl.className = 'btn small'; dl.textContent = t('save');
       dl.onclick = () => window.td.downloadFile(it.path);
       act.appendChild(dl);
+    }
+    if (!isTrash && it.path !== '/.Trash') {
+      const rn = document.createElement('button');
+      rn.className = 'btn small'; rn.textContent = t('rename');
+      rn.onclick = async () => {
+        const next = prompt(t('rename') + ':', it.name);
+        if (!next || next === it.name) return;
+        const parent = it.path.slice(0, it.path.lastIndexOf('/')) || '';
+        await window.td.rename(it.path, `${parent}/${next.trim()}`);
+        refreshDir();
+      };
+      act.appendChild(rn);
     }
     if (isTrash) {
       const rs = document.createElement('button');
@@ -236,6 +248,20 @@ $('chkNative').onchange = () => {
 };
 $('chkAutoLaunch').onchange = () => window.td.setAutoLaunch($('chkAutoLaunch').checked);
 $('btnClearCache').onclick = () => window.td.clearCache();
+let updateUrl = '';
+function showUpdate(u) {
+  if (!u || !u.hasUpdate) return false;
+  updateUrl = u.url;
+  $('btnUpdate').textContent = (lang === 'ru' ? 'Обновить v' : 'Update v') + u.latestVersion;
+  $('btnUpdate').classList.remove('hidden');
+  return true;
+}
+window.td.onUpdate(showUpdate);
+$('btnUpdate').onclick = () => { if (updateUrl) window.td.openExternal(updateUrl); };
+$('btnCheckUpdate').onclick = async () => {
+  const u = await window.td.checkUpdate();
+  if (!showUpdate(u)) alert(lang === 'ru' ? 'Установлена последняя версия.' : 'You are on the latest version.');
+};
 $('btnLogout').onclick = () => window.td.logout();
 $('btnClosePreview').onclick = () => { $('previewBody').innerHTML = ''; $('previewModal').classList.add('hidden'); };
 

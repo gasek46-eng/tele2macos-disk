@@ -5,6 +5,7 @@ const path = require('path');
 const { TeleEngine } = require('./src/engine');
 const { DriveServer, guessMime } = require('./src/server');
 const { MacMounter } = require('./src/mounter');
+const { checkGithubUpdate } = require('./src/updater');
 
 let win = null;
 let tray = null;
@@ -114,6 +115,7 @@ app.whenReady().then(async () => {
   await server.start();
   const ok = await engine.init().catch((e) => { log('Init error:', e.message); return false; });
   if (ok && engine.config.autoMount) doMount().catch((e) => log('Auto-mount skipped:', e.message));
+  checkGithubUpdate(app.getVersion()).then((u) => { if (u.hasUpdate) send('updateAvailable', u); });
 });
 
 app.on('before-quit', async () => {
@@ -177,8 +179,7 @@ ipcMain.handle('uploadFiles', async (_, { dir, filePaths }) => {
   const base = dir === '/' ? '' : dir;
   for (const fp of filePaths) {
     if (!fs.existsSync(fp) || fs.statSync(fp).isDirectory()) continue;
-    const buf = fs.readFileSync(fp);
-    await engine.uploadBuffer(`${base}/${path.basename(fp)}`, buf, guessMime(fp));
+    await engine.uploadFilePath(`${base}/${path.basename(fp)}`, fp, guessMime(fp));
   }
   return true;
 });
@@ -187,8 +188,7 @@ ipcMain.handle('pickAndUpload', async (_, dir) => {
   if (res.canceled) return false;
   const base = dir === '/' ? '' : dir;
   for (const fp of res.filePaths) {
-    const buf = fs.readFileSync(fp);
-    await engine.uploadBuffer(`${base}/${path.basename(fp)}`, buf, guessMime(fp));
+    await engine.uploadFilePath(`${base}/${path.basename(fp)}`, fp, guessMime(fp));
   }
   return true;
 });
@@ -217,3 +217,5 @@ ipcMain.handle('setEncryption', (_, pw) => { engine.setEncryptionPassword(pw); s
 ipcMain.handle('setNativeFiles', (_, v) => { engine.setNativeFiles(v); send('state', fullState()); });
 ipcMain.handle('setAutoLaunch', (_, v) => { app.setLoginItemSettings({ openAtLogin: !!v }); send('state', fullState()); });
 ipcMain.handle('clearCache', () => { engine.cache.clear(); send('state', fullState()); });
+ipcMain.handle('checkUpdate', () => checkGithubUpdate(app.getVersion()));
+ipcMain.handle('openExternal', (_, url) => { if (/^https:\/\//.test(url)) shell.openExternal(url); });
