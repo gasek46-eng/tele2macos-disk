@@ -2,46 +2,86 @@
 
 Encrypted Telegram-backed virtual cloud drive for macOS with seekable media streaming, SHA-256 deduplication, and native Finder mounting without `macFUSE`.
 
-[Русская версия ниже](#teledrive-для-macos)
+[Полная инструкция на русском ниже](#инструкция-для-пользователя-ru)
 
-## Features (EN)
-- **Native Finder Mount without `macFUSE`**: Uses macOS built-in NFS client via `rclone nfsmount` (`~/TeleDrive`).
-- **E2EE Encryption (AES-256-GCM)**: Optional per-chunk (16 MB) end-to-end encryption with PBKDF2 key derivation.
-- **Seekable Media Streaming (HTTP Range `206`)**: Stream and seek video/audio without downloading the full file, plus a built-in media preview player.
-- **SHA-256 Deduplication**: Identical files are not uploaded to Telegram twice.
-- **Trash (`.Trash`) & Instant Search**: Soft-delete with restore and fast local index search backed up to a pinned message in your private `TeleDrive` channel.
-- **Disk LRU Cache**: Configurable cache size with automatic eviction.
-- **Menu Bar App**: Quick mount/unmount, open in Finder, and live transfer progress.
+## Quick Start (EN)
+- **Mount in Finder without `macFUSE`**: Uses macOS built-in NFS client via `rclone nfsmount` (`~/TeleDrive`).
+- **E2EE Encryption (AES-256-GCM)**: Optional per-chunk (16 MB) encryption with PBKDF2 key derivation.
+- **Seekable Media Streaming (`HTTP 206`)**: Stream video/audio without downloading the whole file.
+- **SHA-256 Deduplication, `.Trash`, Instant Search & Disk LRU Cache**.
 
-## Setup & Build (macOS Apple Silicon)
+### Build from Source (Apple Silicon)
 ```bash
+git clone https://github.com/gasek46-eng/tele2macos-disk.git
+cd tele2macos-disk
 npm install
 mkdir -p vendor && curl -fsSL https://downloads.rclone.org/rclone-current-osx-arm64.zip -o /tmp/rclone.zip && unzip -o -j /tmp/rclone.zip '*/rclone' -d vendor && chmod +x vendor/rclone && rm -f /tmp/rclone.zip
 npm test
-npm start        # dev mode
-npm run build:mac # build .dmg
+npm run build:mac
 ```
 
 ---
 
-# TeleDrive для macOS
+# Инструкция для пользователя (RU)
 
-Облачный виртуальный диск для macOS на базе вашего аккаунта Telegram с шифрованием, дедупликацией, стримингом медиа и нативным монтированием в Finder без `macFUSE`.
+**TeleDrive** превращает ваш аккаунт Telegram в безлимитный виртуальный диск на macOS: все файлы хранятся в вашем приватном канале `TeleDrive`, а сам диск подключается прямо в **Finder** (`~/TeleDrive`) без установки `macFUSE`.
 
-## Возможности (RU)
-- **Монтирование в Finder без `macFUSE`**: использует встроенный в macOS NFS-клиент через `rclone nfsmount` (`~/TeleDrive`).
-- **E2EE-шифрование (AES-256-GCM)**: опциональное сквозное шифрование каждого чанка (16 МБ) с выводом ключа через PBKDF2.
-- **Стриминг видео и аудио (HTTP Range `206`)**: перемотка видео/аудио без скачивания всего файла целиком + встроенный плеер в окне приложения.
-- **Дедупликация по SHA-256**: одинаковые файлы не загружаются в Telegram повторно.
-- **Корзина (`.Trash`) и мгновенный поиск**: мягкое удаление с восстановлением и быстрый поиск по локальному индексу, который бэкапится в закреплённое сообщение приватного канала `TeleDrive`.
-- **LRU-кэш на диске**: настраиваемый лимит кэша с автоматическим вытеснением старых чанков.
-- **Menu Bar приложение**: быстрый доступ к монтированию, открытию в Finder и очереди загрузок.
+---
 
-## Установка и сборка (macOS Apple Silicon)
+## 1. Установка
+
+### Вариант А — из готового `.dmg` (самый простой)
+1. Откройте файл `TeleDrive-1.0.0-arm64.dmg` и перетащите **TeleDrive** в папку **Программы (Applications)**.
+2. **Первый запуск (важно!):** приложение не подписано платным сертификатом Apple, поэтому macOS может показать предупреждение *«Не удаётся проверить разработчика»* или *«Файл повреждён»*.
+   - Откройте **Терминал** и выполните:
+     ```bash
+     xattr -cr /Applications/TeleDrive.app
+     ```
+   - Либо: *Системные настройки → Конфиденциальность и безопасность → «Всё равно открыть»*.
+
+### Вариант Б — сборка из исходников (если нет `.dmg`)
+Потребуется [Node.js](https://nodejs.org/) (v20+). В терминале выполните:
 ```bash
+git clone https://github.com/gasek46-eng/tele2macos-disk.git
+cd tele2macos-disk
 npm install
-mkdir -p vendor && curl -fsSL https://downloads.rclone.org/rclone-current-osx-arm64.zip -o /tmp/rclone.zip && unzip -o -j /tmp/rclone.zip '*/rclone' -d vendor && chmod +x vendor/rclone && rm -f /tmp/rclone.zip
-npm test
-npm start        # режим разработки
-npm run build:mac # сборка .dmg
+mkdir -p vendor
+curl -fsSL https://downloads.rclone.org/rclone-current-osx-arm64.zip -o /tmp/rclone.zip
+unzip -o -j /tmp/rclone.zip '*/rclone' -d vendor
+chmod +x vendor/rclone
+rm -f /tmp/rclone.zip
+npm run build:mac
 ```
+Готовый `.dmg` появится в папке `dist/`. Запустить без сборки можно командой `npm start`.
+
+---
+
+## 2. Первый вход в Telegram
+1. Запустите **TeleDrive** — появится окно приложения и иконка в верхней строке меню (Menu Bar).
+2. Войдите удобным способом:
+   - **По QR-коду (быстрее всего):** нажмите **Generate QR Code**, откройте Telegram на телефоне → *Настройки → Устройства → Подключить устройство* и наведите камеру.
+   - **По номеру телефона:** введите номер (`+7...`), нажмите **Send Code**, введите код из Telegram (и пароль 2FA, если включён).
+3. После входа приложение автоматически создаст в вашем Telegram приватный канал **`TeleDrive`** (не удаляйте его — там лежат ваши файлы и резервная копия индекса).
+
+---
+
+## 3. Как пользоваться
+
+### Работа с диском в Finder
+- В левой панели нажмите **Mount** (или кликните по иконке TeleDrive в строке меню → **Mount in Finder**).
+- Диск примонтируется в папку **`~/TeleDrive`** (кнопка **Open** сразу откроет её в Finder).
+- Копируйте, переименовывайте и удаляйте файлы как на обычной флешке. Для удобства перетащите папку `TeleDrive` в боковое меню Finder (*Избранное*).
+
+### Работа через окно приложения
+- **Загрузка:** перетащите файлы прямо в окно TeleDrive (Drag & Drop) или нажмите **Upload**.
+- **Стриминг видео и аудио:** кликните по фильму, музыке или картинке в списке — откроется встроенный плеер, который подгружает файл кусками по 16 МБ (перемотка работает без скачивания всего файла целиком).
+- **Мгновенный поиск:** начните печатать в поле **Instant search...** — поиск идёт мгновенно по локальному индексу.
+- **Корзина (Trash):** удаление переносит файл в раздел **Trash**. Его можно вернуть кнопкой **Restore** или удалить окончательно кнопкой **Delete**.
+
+### Шифрование (E2EE)
+- В блоке **E2EE Encryption** введите свой пароль и нажмите **Apply Key**.
+- Все новые файлы будут шифроваться локально алгоритмом **AES-256-GCM** перед отправкой в Telegram — никто (включая Telegram) не сможет прочитать их содержимое без вашего пароля.
+- **Важно:** запомните пароль — восстановить зашифрованные файлы без него невозможно.
+
+### Кэш
+- В блоке **Storage & Cache** отображается количество файлов, общий объём и размер локального кэша (по умолчанию до 5 ГБ). Кнопка **Clear Cache** очищает локальные временные файлы, не удаляя ничего из Telegram.
