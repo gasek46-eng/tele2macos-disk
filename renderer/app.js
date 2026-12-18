@@ -138,8 +138,7 @@ function applyState(s) {
   $('btnFinder').classList.toggle('hidden', !s.mounted);
 
   $('encStatus').textContent = s.encrypt ? t('encOn') : t('encOff');
-  $('chkNative').checked = !!s.nativeFiles;
-  $('chkNative').disabled = !!s.encrypt;
+  $('chkNative').checked = !!s.nativeFiles && !s.encrypt;
   if (s.stats) {
     $('statsText').textContent = `${s.stats.files} files · ${fmtBytes(s.stats.totalBytes)} · Cache ${fmtBytes(s.cacheBytes)}`;
   }
@@ -217,7 +216,16 @@ $('btnUpload').onclick = () => window.td.pickAndUpload(curDir).then(() => refres
 $('btnMount').onclick = () => (state.mounted ? window.td.unmount() : window.td.mount()).catch((e) => alert(e.message));
 $('btnFinder').onclick = () => window.td.openFinder();
 $('btnSetEnc').onclick = () => window.td.setEncryption($('encInput').value);
-$('chkNative').onchange = () => window.td.setNativeFiles($('chkNative').checked);
+$('chkNative').onchange = () => {
+  if (state.encrypt) {
+    $('chkNative').checked = false;
+    alert(lang === 'ru'
+      ? 'Сначала отключите шифрование (оставьте пароль пустым и нажмите «Применить ключ»).'
+      : 'Disable E2EE first (leave password empty and click Apply Key).');
+    return;
+  }
+  window.td.setNativeFiles($('chkNative').checked);
+};
 $('btnClearCache').onclick = () => window.td.clearCache();
 $('btnLogout').onclick = () => window.td.logout();
 $('btnClosePreview').onclick = () => { $('previewBody').innerHTML = ''; $('previewModal').classList.add('hidden'); };

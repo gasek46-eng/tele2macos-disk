@@ -123,9 +123,10 @@ class TeleEngine extends EventEmitter {
     const vPath = normPath(virtualPath);
     const hash = sha256(buf);
     const existing = this.index.data.hashes[hash];
-    if (existing && existing.chunks && existing.chunks.length) {
+    const useNative = !!(this.config.nativeFiles && !this.encKey && buf.length <= 1900 * 1024 * 1024);
+    if (existing && existing.chunks && existing.chunks.length && Boolean(existing.native) === useNative) {
       this.log('Dedup hit for', vPath);
-      this.index.putFile(vPath, { size: buf.length, sha256: hash, chunks: existing.chunks, mime });
+      this.index.putFile(vPath, { size: buf.length, sha256: hash, chunks: existing.chunks, mime, native: useNative });
       this.scheduleIndexBackup();
       this.emitState();
       return;
@@ -137,7 +138,6 @@ class TeleEngine extends EventEmitter {
     this.emitState();
 
     try {
-      const useNative = !!(this.config.nativeFiles && !this.encKey && buf.length <= 1900 * 1024 * 1024);
       const chunkSz = useNative ? Math.max(1, buf.length) : CHUNK_SIZE;
       const chunks = [];
       const totalChunks = Math.max(1, Math.ceil(buf.length / chunkSz));
@@ -155,7 +155,7 @@ class TeleEngine extends EventEmitter {
         this.cache.put(msgId, slice);
         chunks.push({ msgId, size: slice.length, encSize: enc.length });
       }
-      this.index.putFile(vPath, { size: buf.length, sha256: hash, chunks, mime });
+      this.index.putFile(vPath, { size: buf.length, sha256: hash, chunks, mime, native: useNative });
       tr.progress = 1;
       tr.bytes = buf.length;
       tr.status = 'done';

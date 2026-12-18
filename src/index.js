@@ -100,7 +100,7 @@ class FileIndex {
       ctime: (this.data.entries[n] && this.data.entries[n].ctime) || now,
     };
     if (meta.sha256 && meta.chunks && meta.chunks.length) {
-      this.data.hashes[meta.sha256] = { size: meta.size, chunks: meta.chunks };
+      this.data.hashes[meta.sha256] = { size: meta.size, chunks: meta.chunks, native: !!meta.native };
     }
     this.save();
   }

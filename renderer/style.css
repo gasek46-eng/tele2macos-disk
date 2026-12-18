@@ -46,7 +46,8 @@ body { margin: 0; color: var(--text); background: var(--bg); height: 100vh; disp
 .file-size { color: var(--muted); font-size: 12px; width: 78px; text-align: right; }
 .file-actions { display: flex; gap: 6px; }
 
-input { background: rgba(0,0,0,0.3); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 7px 10px; font-size: 12px; outline: none; }
+input:not([type="checkbox"]) { background: rgba(0,0,0,0.3); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 7px 10px; font-size: 12px; outline: none; }
+input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
 .btn { background: rgba(255,255,255,0.1); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 7px 12px; font-size: 12px; cursor: pointer; }
 .btn.primary { background: var(--accent); border-color: transparent; }
 .btn.danger { background: rgba(239,68,68,0.2); color: #fca5a5; }
