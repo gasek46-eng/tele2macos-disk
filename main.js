@@ -7,6 +7,7 @@ const { DriveServer, guessMime } = require('./src/server');
 const { MacMounter } = require('./src/mounter');
 const { checkGithubUpdate } = require('./src/updater');
 const { CloudSync } = require('./src/clouds');
+const { FolderWatcher } = require('./src/watcher');
 
 let win = null;
 let tray = null;
@@ -14,6 +15,7 @@ let engine = null;
 let server = null;
 let mounter = null;
 let clouds = null;
+let watcher = null;
 
 function send(ch, data) {
   if (win && !win.isDestroyed()) win.webContents.send(ch, data);
@@ -76,8 +78,8 @@ function createWindow() {
   win = new BrowserWindow({
     width: 980,
     height: 660,
-    minWidth: 780,
-    minHeight: 520,
+    minWidth: 420,
+    minHeight: 460,
     titleBarStyle: 'hiddenInset',
     vibrancy: 'under-window',
     visualEffectState: 'active',
@@ -104,6 +106,8 @@ app.whenReady().then(async () => {
   server = new DriveServer(engine, log);
   mounter = new MacMounter({ rclonePath, cacheDir: path.join(dataDir, 'rclone-cache'), log });
   clouds = new CloudSync({ rclonePath, dataDir, log });
+  watcher = new FolderWatcher({ engine, guessMime, log });
+  if (engine.config.watchDir) watcher.start(engine.config.watchDir);
 
   engine.on('state', () => { send('state', fullState()); updateTray(); });
 
@@ -240,4 +244,18 @@ ipcMain.handle('createTopic', async (_, title) => {
   engine.scheduleIndexBackup();
   send('state', fullState());
   return t;
+});
+ipcMain.handle('pickWatchDir', async () => {
+  const res = await dialog.showOpenDialog(win, { properties: ['openDirectory'] });
+  if (res.canceled || !res.filePaths[0]) return null;
+  const dir = res.filePaths[0];
+  engine.saveConfig({ watchDir: dir });
+  watcher.start(dir);
+  send('state', fullState());
+  return dir;
+});
+ipcMain.handle('clearWatchDir', () => {
+  engine.saveConfig({ watchDir: '' });
+  watcher.stop();
+  send('state', fullState());
 });

@@ -33,6 +33,15 @@ class TeleEngine extends EventEmitter {
     this.status = 'disconnected';
     this._syncTimer = null;
     this._lastEmit = 0;
+    this.resumePath = path.join(dataDir, 'resume.json');
+  }
+
+  _loadResume() {
+    try { return fs.existsSync(this.resumePath) ? JSON.parse(fs.readFileSync(this.resumePath, 'utf8')) : {}; }
+    catch { return {}; }
+  }
+  _saveResume(data) {
+    try { fs.writeFileSync(this.resumePath, JSON.stringify(data)); } catch {}
   }
 
   _loadConfig() {
@@ -150,6 +159,7 @@ class TeleEngine extends EventEmitter {
       user: this.tg.user ? { id: String(this.tg.user.id), name: this.tg.user.firstName || this.tg.user.username || 'User' } : null,
       encrypt: !!this.encKey,
       nativeFiles: !!this.config.nativeFiles,
+      watchDir: this.config.watchDir || '',
       stats: this.index.stats(),
       cacheBytes: this.cache.usageBytes(),
       cacheMaxGB: this.config.cacheSizeGB || 5,
@@ -244,10 +254,13 @@ class TeleEngine extends EventEmitter {
     const fh = await fs.promises.open(localPath, 'r');
     try {
       const topicId = await this.tg.ensureTopicForPath(vPath).catch(() => undefined);
-      const chunkSz = useNative ? Math.max(1, totalSize) : CHUNK_SIZE;
-      const chunks = [];
+      const largeChunk = totalSize > 1024 * 1024 * 1024 ? 64 * 1024 * 1024 : CHUNK_SIZE;
+      const chunkSz = useNative ? Math.max(1, totalSize) : largeChunk;
+      const resumeKey = `${hash}_${chunkSz}_${!!this.encKey}`;
+      const resumeMap = this._loadResume();
+      const chunks = Array.isArray(resumeMap[resumeKey]) ? resumeMap[resumeKey] : [];
       const totalChunks = Math.max(1, Math.ceil(totalSize / chunkSz));
-      for (let i = 0; i < totalChunks; i++) {
+      for (let i = chunks.length; i < totalChunks; i++) {
         const start = i * chunkSz;
         const len = Math.min(chunkSz, totalSize - start);
         const slice = Buffer.allocUnsafe(len);
@@ -263,7 +276,11 @@ class TeleEngine extends EventEmitter {
         }, topicId);
         this.cache.put(msgId, slice);
         chunks.push({ msgId, size: slice.length, encSize: enc.length });
+        resumeMap[resumeKey] = chunks;
+        this._saveResume(resumeMap);
       }
+      delete resumeMap[resumeKey];
+      this._saveResume(resumeMap);
       this.index.putFile(vPath, { size: totalSize, sha256: hash, chunks, mime, native: useNative });
       tr.progress = 1;
       tr.bytes = totalSize;

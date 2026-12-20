@@ -7,7 +7,10 @@
 </head>
 <body>
   <div id="titlebar">
-    <span class="brand">TeleDrive</span>
+    <div class="row gap" style="-webkit-app-region:no-drag">
+      <button id="btnMenu" class="btn small menu-btn">☰</button>
+      <span class="brand" style="-webkit-app-region:drag">TeleDrive</span>
+    </div>
     <div class="row gap" style="-webkit-app-region:no-drag">
       <button id="btnUpdate" class="btn primary small hidden">Update</button>
       <button id="btnTheme" class="btn small" title="Theme">☀️</button>
@@ -76,6 +79,15 @@
           <input id="chkNative" type="checkbox" />
           <span data-i18n="nativeTg">Readable in Telegram (&lt;2GB, no E2EE)</span>
         </label>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span data-i18n="watchTitle">Auto-Backup</span><span class="tip" data-tip="tipWatch">?</span></div>
+        <div id="watchStatus" class="muted small">Off</div>
+        <div class="row gap">
+          <button id="btnWatchPick" class="btn small" data-i18n="pickFolder">Folder</button>
+          <button id="btnWatchOff" class="btn danger small hidden" data-i18n="stop">Off</button>
+        </div>
       </div>
 
       <div class="card">

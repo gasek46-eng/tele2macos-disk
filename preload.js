@@ -36,6 +36,8 @@ contextBridge.exposeInMainWorld('td', {
   listTopics: () => ipcRenderer.invoke('listTopics'),
   syncTelegram: () => ipcRenderer.invoke('syncTelegram'),
   createTopic: (title) => ipcRenderer.invoke('createTopic', title),
+  pickWatchDir: () => ipcRenderer.invoke('pickWatchDir'),
+  clearWatchDir: () => ipcRenderer.invoke('clearWatchDir'),
   onState: (cb) => ipcRenderer.on('state', (_, s) => cb(s)),
   onQr: (cb) => ipcRenderer.on('qr', (_, dataUrl) => cb(dataUrl)),
   onNeed2fa: (cb) => ipcRenderer.on('need2fa', (_, hint) => cb(hint)),

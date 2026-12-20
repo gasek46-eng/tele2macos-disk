@@ -16,6 +16,7 @@ const I18N = {
     connect: 'Connect', disconnect: 'Disconnect', cloudTransfer: 'Cloud Transfer', startTransfer: 'Start', stop: 'Stop',
     e2eeTitle: 'E2EE & Format', applyKey: 'Apply Key', nativeTg: 'Readable in Telegram (<2GB, no E2EE)',
     storageCache: 'Storage & Cache', clearCache: 'Clear Cache', checkUpdate: 'Updates', signOut: 'Sign Out',
+    watchTitle: 'Auto-Backup', pickFolder: 'Folder', tipWatch: 'Watches a local folder and uploads new files to /Watch after 4s idle.',
     newFolder: '+ Folder', upload: 'Upload', searchPh: 'Instant search...', encPh: 'Set / change password',
     emptyDir: 'Empty folder — drop files here to upload', save: 'Save', rename: 'Rename', restore: 'Restore', del: 'Delete', toTrash: 'Trash',
     mount: 'Mount', unmount: 'Unmount', mountedAt: 'Mounted at', notMounted: 'Not mounted', autoLaunch: 'Launch at Login',
@@ -31,6 +32,7 @@ const I18N = {
     connect: 'Подключить', disconnect: 'Отключить', cloudTransfer: 'Перенос между облаками', startTransfer: 'Старт', stop: 'Стоп',
     e2eeTitle: 'Шифрование и формат', applyKey: 'Применить ключ', nativeTg: 'Читаемо в Telegram (<2 ГБ, без E2EE)',
     storageCache: 'Хранилище и кэш', clearCache: 'Очистить кэш', checkUpdate: 'Обновления', signOut: 'Выйти',
+    watchTitle: 'Автобэкап папки', pickFolder: 'Папка', tipWatch: 'Следит за выбранной папкой и отправляет новые файлы в /Watch через 4 сек после сохранения.',
     newFolder: '+ Папка', upload: 'Загрузить', searchPh: 'Мгновенный поиск...', encPh: 'Задать / сменить пароль',
     emptyDir: 'Папка пуста — перетащите файлы сюда для загрузки', save: 'Скачать', rename: 'Имя', restore: 'Восстановить', del: 'Удалить', toTrash: 'В корзину',
     mount: 'Подключить', unmount: 'Отключить', mountedAt: 'Подключено:', notMounted: 'Не подключено', autoLaunch: 'Автозапуск при входе',
@@ -185,6 +187,8 @@ function applyState(s) {
   $('encStatus').textContent = s.encrypt ? t('encOn') : t('encOff');
   $('chkNative').checked = !!s.nativeFiles && !s.encrypt;
   $('chkAutoLaunch').checked = !!s.autoLaunch;
+  $('watchStatus').textContent = s.watchDir ? s.watchDir.split('/').pop() : 'Off';
+  $('btnWatchOff').classList.toggle('hidden', !s.watchDir);
   if (s.stats) {
     $('statsText').textContent = `${s.stats.files} files · ${fmtBytes(s.stats.totalBytes)} · Cache ${fmtBytes(s.cacheBytes)}`;
   }
@@ -393,6 +397,9 @@ function applyTheme() {
 $('btnTheme').onclick = () => { theme = theme === 'dark' ? 'light' : 'dark'; applyTheme(); };
 applyTheme();
 
+$('btnWatchPick').onclick = () => window.td.pickWatchDir();
+$('btnWatchOff').onclick = () => window.td.clearWatchDir();
+$('btnMenu').onclick = () => document.querySelector('.sidebar').classList.toggle('open');
 $('btnLang').onclick = () => { lang = lang === 'ru' ? 'en' : 'ru'; applyLang(); };
 applyLang();
 window.td.onState(applyState);

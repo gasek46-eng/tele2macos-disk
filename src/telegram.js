@@ -177,8 +177,21 @@ class TgStorage {
       progressCallback: (p) => { if (onProgress) onProgress(p); },
     };
     if (topicId && this.channel.megagroup) opts.replyTo = topicId;
-    const msg = await this.client.sendFile(this.channel, opts);
-    return msg.id;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        const msg = await this.client.sendFile(this.channel, opts);
+        return msg.id;
+      } catch (e) {
+        const m = String(e.errorMessage || e.message || '').match(/FLOOD_WAIT_(\d+)/);
+        const sec = e.seconds || (m && Number(m[1]));
+        if (sec && attempt < 3) {
+          this.log(`FloodWait ${sec}s — pausing...`);
+          await new Promise((r) => setTimeout(r, (sec + 2) * 1000));
+          continue;
+        }
+        throw e;
+      }
+    }
   }
 
   async downloadChunk(msgId) {

@@ -1,5 +1,8 @@
 'use strict';
 const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const crypto = require('crypto');
 const { URL } = require('url');
 const { normPath } = require('./index');
@@ -169,15 +172,27 @@ class DriveServer {
     }
 
     if (method === 'PUT') {
-      const chunks = [];
-      for await (const c of req) chunks.push(c);
-      const buf = Buffer.concat(chunks);
       if (JUNK_RE.test(reqPath)) {
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        const buf = Buffer.concat(chunks);
         this.junkStore.set(reqPath, { type: 'file', size: buf.length, buf, mtime: Date.now() });
         res.writeHead(201);
         return res.end();
       }
-      await this.engine.uploadBuffer(reqPath, buf, guessMime(reqPath));
+      const tmp = path.join(os.tmpdir(), `td_put_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
+      await new Promise((resolve, reject) => {
+        const ws = fs.createWriteStream(tmp);
+        req.pipe(ws);
+        ws.on('finish', resolve);
+        ws.on('error', reject);
+        req.on('error', reject);
+      });
+      try {
+        await this.engine.uploadFilePath(reqPath, tmp, guessMime(reqPath));
+      } finally {
+        fs.unlink(tmp, () => {});
+      }
       res.writeHead(201);
       return res.end();
     }
