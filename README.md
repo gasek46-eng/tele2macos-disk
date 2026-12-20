@@ -20,9 +20,10 @@ Encrypted Telegram-backed virtual cloud drive for macOS with Forum Topics, phone
 - **Phone ↔ Mac Sync (`🔄`)**: Scans incoming files sent manually from your phone into the group/topics and adds them to your drive.
 - **Native Finder Mount without `macFUSE`**: Mounts `~/TeleDrive` via macOS built-in NFS (`rclone nfsmount`) while filtering macOS `.DS_Store` / `._*` junk.
 - **E2EE or Readable in Telegram**: Toggle between AES-256-GCM chunk encryption or **Readable in Telegram (<2GB, no E2EE)** for direct playback inside Telegram.
-- **Large File Streaming & HTTP Range `206`**: Low-RAM streaming uploads and seekable video/audio playback.
+- **Large File Streaming, Resume & FloodWait Guard**: Low-RAM streaming uploads & WebDAV `PUT`, adaptive 64 MB chunks for `>1 GB` files, automatic chunk resume on disconnect, `FloodWait` auto-pause, and HTTP Range `206` seekable playback.
+- **Auto-Backup Watch Folder**: Watches a local folder with 4s debounce & junk filtering and uploads new files to `/Watch`.
 - **Google Drive & Yandex Disk Sync**: Bidirectional transfer (`Cloud ↔ TeleDrive`) in the **Clouds** tab.
-- **Extras**: SHA-256 deduplication, `.Trash` with Telegram chunk cleanup on purge, instant search, LRU disk cache, Launch at Login, Menu Bar live speed, RU/EN UI, Dark/Light themes, and GitHub update check.
+- **Extras**: SHA-256 deduplication, `.Trash` with Telegram chunk cleanup on purge, instant search, LRU disk cache, Launch at Login, Menu Bar live speed, responsive UI (`minWidth: 420`, `☰` drawer), RU/EN UI, Dark/Light themes, and GitHub update check.
 
 ---
 
@@ -59,5 +60,7 @@ npm run build:mac # сборка .dmg
 - **Шифрование и формат:**
   - Задайте пароль и нажмите **Применить ключ** для шифрования **AES-256-GCM**.
   - Или оставьте пароль пустым и включите **Читаемо в Telegram (<2 ГБ, без E2EE)** — файлы будут видны и воспроизводимы прямо в чате Telegram.
+- **Большие файлы и надёжность:** потоковый `WebDAV PUT` и загрузка без расхода RAM, адаптивные чанки (64 МБ для файлов `>1 ГБ`), докачка с прерванного чанка (`Resume`) и авто-пауза при `FloodWait`.
+- **Автобэкап папки (`Watch Folder`):** следит за выбранной папкой (с задержкой 4 сек и фильтром мусора) и автоматически отправляет новые файлы в `/Watch`.
 - **Облака (Перенос):** во вкладке **Облака (Перенос)** можно подключить **Google Drive** и **Яндекс Диск** и перекачивать файлы в обе стороны напрямую.
-- **Интерфейс:** переключение языка (**RU / EN**), темы (**☀️ / 🌙**), встроенный плеер для видео/аудио/фото, корзина с удалением чанков из Telegram и проверка обновлений с GitHub.
+- **Интерфейс:** адаптивная вёрстка (сворачиваемое меню `☰` на узких окнах), переключение языка (**RU / EN**), темы (**☀️ / 🌙**), встроенный плеер для видео/аудио/фото, корзина с удалением чанков из Telegram и проверка обновлений с GitHub.
